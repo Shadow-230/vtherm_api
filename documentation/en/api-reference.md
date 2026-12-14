@@ -255,9 +255,9 @@ that only observes `threshold_decision` also takes the place. Call these methods
 <!-- example: central-boiler-decider -->
 ```python
 from vtherm_api import (
-    CentralBoilerDecisionNotSupportedError,
+    CentralBoilerDeciderNotConfiguredError,
+    CentralBoilerDeciderNotSupportedError,
     CentralBoilerDecisionRequest,
-    CentralBoilerNotConfiguredError,
     VThermAPI,
 )
 
@@ -278,7 +278,7 @@ async def async_setup_entry(hass, entry) -> bool:
     try:
         # Home Assistant runs the removal at unload and after a failed setup.
         entry.async_on_unload(VThermAPI.get_vtherm_api(hass).register_central_boiler_decider(decider))
-    except CentralBoilerDecisionNotSupportedError:
+    except CentralBoilerDeciderNotSupportedError:
         return False  # this Versatile Thermostat does not consult a decider
     entry.runtime_data = decider
     return True
@@ -289,7 +289,7 @@ def async_set_wants_heat(hass, entry, wants_heat: bool | None) -> None:
     entry.runtime_data.wants_heat = wants_heat
     try:
         VThermAPI.get_vtherm_api(hass).request_central_boiler_decision()
-    except CentralBoilerNotConfiguredError:
+    except CentralBoilerDeciderNotConfiguredError:
         return  # the central boiler has no command: nothing to decide
 ```
 
@@ -302,7 +302,7 @@ again when its central boiler is configured.
 
 | Cause                                                                                                                                                                | Error                                        | Message                                                                                                                      |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| The running core does not consult a decider (an older Versatile Thermostat)                                                                                          | `CentralBoilerDecisionNotSupportedError`     | `The Versatile Thermostat core does not support a central boiler decider`                                                    |
+| The running core does not consult a decider (an older Versatile Thermostat)                                                                                          | `CentralBoilerDeciderNotSupportedError`      | `The Versatile Thermostat core does not support a central boiler decider`                                                    |
 | `decider` is a class, does not implement `InterfaceCentralBoilerDecider`, or its `decide_central_boiler` is not a plain function (a coroutine function, for example) | `TypeError`                                  | `The central boiler decider must be an object implementing InterfaceCentralBoilerDecider with a plain decide_central_boiler` |
 | A decider is already registered, this one or another; it is kept                                                                                                     | `CentralBoilerDeciderAlreadyRegisteredError` | `A central boiler decider is already registered: <module>.<class>`                                                           |
 
@@ -314,8 +314,8 @@ decider, as soon as it can.
 
 | Cause                                                                       | Error                                    | Message                                                                                |
 | --------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
-| The running core does not consult a decider (an older Versatile Thermostat) | `CentralBoilerDecisionNotSupportedError` | `The Versatile Thermostat core does not support a central boiler decider`              |
-| The central boiler has no activation or deactivation command                | `CentralBoilerNotConfiguredError`        | `The central boiler of Versatile Thermostat has no activation or deactivation command` |
+| The running core does not consult a decider (an older Versatile Thermostat) | `CentralBoilerDeciderNotSupportedError`  | `The Versatile Thermostat core does not support a central boiler decider`              |
+| The central boiler has no activation or deactivation command                | `CentralBoilerDeciderNotConfiguredError` | `The central boiler of Versatile Thermostat has no activation or deactivation command` |
 
 #### `get_central_boiler_decider() -> InterfaceCentralBoilerDecider | None`
 
@@ -342,12 +342,12 @@ plugin: `decide_central_boiler(request: CentralBoilerDecisionRequest) -> bool | 
 **Module**: `vtherm_api.central_boiler`, exported by `vtherm_api`. Protocol implemented by the core, not by plugins:
 `is_configured` (property) and `request_decision()`. The core's subclass of `VThermAPI` returns it from
 `_get_central_boiler_runtime()`. `VThermAPI` itself returns `None`, so its `register_central_boiler_decider` and
-`request_central_boiler_decision` raise `CentralBoilerDecisionNotSupportedError`.
+`request_central_boiler_decision` raise `CentralBoilerDeciderNotSupportedError`.
 
 #### Errors
 
-`CentralBoilerDecisionError`, a `HomeAssistantError`, is the base of `CentralBoilerDecisionNotSupportedError`,
-`CentralBoilerNotConfiguredError` and `CentralBoilerDeciderAlreadyRegisteredError`. **Module**:
+`CentralBoilerDeciderError`, a `HomeAssistantError`, is the base of `CentralBoilerDeciderNotSupportedError`,
+`CentralBoilerDeciderNotConfiguredError` and `CentralBoilerDeciderAlreadyRegisteredError`. **Module**:
 `vtherm_api.central_boiler`, exported by `vtherm_api`.
 
 ---

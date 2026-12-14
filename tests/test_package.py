@@ -75,8 +75,8 @@ def test_package_exports_algorithm_plugin_api() -> None:
     assert vtherm_api.CentralBoilerDecisionRequest is not None
     assert vtherm_api.InterfaceCentralBoilerDecider is not None
     assert vtherm_api.InterfaceCentralBoilerRuntime is not None
-    assert vtherm_api.CentralBoilerDecisionError is not None
-    assert vtherm_api.CentralBoilerDecisionNotSupportedError is not None
-    assert vtherm_api.CentralBoilerNotConfiguredError is not None
+    assert vtherm_api.CentralBoilerDeciderError is not None
+    assert vtherm_api.CentralBoilerDeciderNotSupportedError is not None
+    assert vtherm_api.CentralBoilerDeciderNotConfiguredError is not None
     assert vtherm_api.CentralBoilerDeciderAlreadyRegisteredError is not None
     assert vtherm_api.__version__ == _package_metadata_version()

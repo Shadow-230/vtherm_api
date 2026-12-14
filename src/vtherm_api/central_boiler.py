@@ -39,7 +39,7 @@ from typing import Protocol, runtime_checkable
 from homeassistant.exceptions import HomeAssistantError
 
 ERROR_DECIDER_NOT_SUPPORTED = "The Versatile Thermostat core does not support a central boiler decider"
-ERROR_BOILER_NOT_CONFIGURED = "The central boiler of Versatile Thermostat has no activation or deactivation command"
+ERROR_DECIDER_NOT_CONFIGURED = "The central boiler of Versatile Thermostat has no activation or deactivation command"
 ERROR_DECIDER_ALREADY_REGISTERED = "A central boiler decider is already registered: {decider}"
 ERROR_NOT_A_DECIDER = "The central boiler decider must be an object implementing InterfaceCentralBoilerDecider with a plain decide_central_boiler"
 
@@ -82,17 +82,17 @@ class InterfaceCentralBoilerRuntime(Protocol):
         ...
 
 
-class CentralBoilerDecisionError(HomeAssistantError):
+class CentralBoilerDeciderError(HomeAssistantError):
     """Base class of the errors raised by the central boiler decider facade."""
 
 
-class CentralBoilerDecisionNotSupportedError(CentralBoilerDecisionError):
+class CentralBoilerDeciderNotSupportedError(CentralBoilerDeciderError):
     """The running core does not consult a central boiler decider. Nothing was registered or requested."""
 
 
-class CentralBoilerNotConfiguredError(CentralBoilerDecisionError):
+class CentralBoilerDeciderNotConfiguredError(CentralBoilerDeciderError):
     """The central boiler of the core has no activation or deactivation command. No decision was requested."""
 
 
-class CentralBoilerDeciderAlreadyRegisteredError(CentralBoilerDecisionError):
+class CentralBoilerDeciderAlreadyRegisteredError(CentralBoilerDeciderError):
     """Another decider is registered. It is kept and nothing was registered."""

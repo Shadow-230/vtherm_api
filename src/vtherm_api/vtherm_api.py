@@ -6,13 +6,13 @@ from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.components.climate import ClimateEntity, DOMAIN as CLIMATE_DOMAIN
 
 from .central_boiler import (
-    ERROR_BOILER_NOT_CONFIGURED,
     ERROR_DECIDER_ALREADY_REGISTERED,
+    ERROR_DECIDER_NOT_CONFIGURED,
     ERROR_DECIDER_NOT_SUPPORTED,
     ERROR_NOT_A_DECIDER,
     CentralBoilerDeciderAlreadyRegisteredError,
-    CentralBoilerDecisionNotSupportedError,
-    CentralBoilerNotConfiguredError,
+    CentralBoilerDeciderNotConfiguredError,
+    CentralBoilerDeciderNotSupportedError,
     InterfaceCentralBoilerDecider,
     InterfaceCentralBoilerRuntime,
 )
@@ -252,7 +252,7 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         from the event loop.
 
         Raises:
-            CentralBoilerDecisionNotSupportedError: The running core does not
+            CentralBoilerDeciderNotSupportedError: The running core does not
                 consult a decider.
             TypeError: ``decider`` is not an object implementing
                 ``InterfaceCentralBoilerDecider`` with a plain (not async)
@@ -262,7 +262,7 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         """
         runtime = self._get_central_boiler_runtime()
         if runtime is None:
-            raise CentralBoilerDecisionNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
+            raise CentralBoilerDeciderNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
         if not _is_decider(decider):
             raise TypeError(ERROR_NOT_A_DECIDER)
         if self._central_boiler_decider is not None:
@@ -301,16 +301,16 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         can. Call it from the event loop.
 
         Raises:
-            CentralBoilerDecisionNotSupportedError: The running core does not
+            CentralBoilerDeciderNotSupportedError: The running core does not
                 consult a decider.
-            CentralBoilerNotConfiguredError: The central boiler has no
+            CentralBoilerDeciderNotConfiguredError: The central boiler has no
                 activation or deactivation command.
         """
         runtime = self._get_central_boiler_runtime()
         if runtime is None:
-            raise CentralBoilerDecisionNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
+            raise CentralBoilerDeciderNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
         if not runtime.is_configured:
-            raise CentralBoilerNotConfiguredError(ERROR_BOILER_NOT_CONFIGURED)
+            raise CentralBoilerDeciderNotConfiguredError(ERROR_DECIDER_NOT_CONFIGURED)
         runtime.request_decision()
 
     def _get_central_boiler_runtime(self) -> InterfaceCentralBoilerRuntime | None:

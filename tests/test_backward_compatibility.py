@@ -108,10 +108,10 @@ API_0_14_EXPORTS = {
 
 API_0_15_EXPORTS = {
     "CentralBoilerDeciderAlreadyRegisteredError",
-    "CentralBoilerDecisionError",
-    "CentralBoilerDecisionNotSupportedError",
+    "CentralBoilerDeciderError",
+    "CentralBoilerDeciderNotConfiguredError",
+    "CentralBoilerDeciderNotSupportedError",
     "CentralBoilerDecisionRequest",
-    "CentralBoilerNotConfiguredError",
     "InterfaceCentralBoilerDecider",
     "InterfaceCentralBoilerRuntime",
 }

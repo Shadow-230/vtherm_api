@@ -11,9 +11,9 @@ import pytest
 
 from src.vtherm_api.central_boiler import (
     CentralBoilerDeciderAlreadyRegisteredError,
-    CentralBoilerDecisionNotSupportedError,
+    CentralBoilerDeciderNotConfiguredError,
+    CentralBoilerDeciderNotSupportedError,
     CentralBoilerDecisionRequest,
-    CentralBoilerNotConfiguredError,
 )
 from src.vtherm_api.const import DOMAIN
 from src.vtherm_api.vtherm_api import VThermAPI
@@ -113,7 +113,7 @@ def test_the_request_is_immutable() -> None:
 def test_a_core_without_the_extension_point_refuses_the_decider() -> None:
     api = VThermAPI()
 
-    with pytest.raises(CentralBoilerDecisionNotSupportedError):
+    with pytest.raises(CentralBoilerDeciderNotSupportedError):
         api.register_central_boiler_decider(Decider())
 
     assert api.get_central_boiler_decider() is None
@@ -203,11 +203,11 @@ def test_removing_while_unconfigured_asks_for_no_decision(api: CoreAPI) -> None:
 
 
 def test_request_central_boiler_decision(api: CoreAPI) -> None:
-    with pytest.raises(CentralBoilerDecisionNotSupportedError):
+    with pytest.raises(CentralBoilerDeciderNotSupportedError):
         VThermAPI().request_central_boiler_decision()
 
     api.runtime.is_configured = False
-    with pytest.raises(CentralBoilerNotConfiguredError):
+    with pytest.raises(CentralBoilerDeciderNotConfiguredError):
         api.request_central_boiler_decision()
     assert api.runtime.requests == 0
 

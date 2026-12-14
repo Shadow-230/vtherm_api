@@ -6,10 +6,10 @@ from .calibration_modifier import (
 )
 from .central_boiler import (
     CentralBoilerDeciderAlreadyRegisteredError,
-    CentralBoilerDecisionError,
-    CentralBoilerDecisionNotSupportedError,
+    CentralBoilerDeciderError,
+    CentralBoilerDeciderNotConfiguredError,
+    CentralBoilerDeciderNotSupportedError,
     CentralBoilerDecisionRequest,
-    CentralBoilerNotConfiguredError,
     InterfaceCentralBoilerDecider,
     InterfaceCentralBoilerRuntime,
 )
@@ -88,10 +88,10 @@ __all__ = [
     "AppliedCommandReceipt",
     "CalibrationOffsetRequest",
     "CentralBoilerDeciderAlreadyRegisteredError",
-    "CentralBoilerDecisionError",
-    "CentralBoilerDecisionNotSupportedError",
+    "CentralBoilerDeciderError",
+    "CentralBoilerDeciderNotConfiguredError",
+    "CentralBoilerDeciderNotSupportedError",
     "CentralBoilerDecisionRequest",
-    "CentralBoilerNotConfiguredError",
     "CommandAlteration",
     "CommandReceiptCallback",
     "CommandReceiptKind",
