@@ -105,6 +105,16 @@ API_0_14_EXPORTS = {
     "UnderlyingObservationKind",
 }
 
+API_0_15_EXPORTS = {
+    "CentralBoilerDeciderAlreadyRegisteredError",
+    "CentralBoilerDecisionError",
+    "CentralBoilerDecisionNotSupportedError",
+    "CentralBoilerDecisionRequest",
+    "CentralBoilerNotConfiguredError",
+    "InterfaceCentralBoilerDecider",
+    "InterfaceCentralBoilerRuntime",
+}
+
 API_0_6_PROTOCOL_MEMBERS = {
     InterfaceCycleScheduler: {"cancel_cycle", "is_cycle_running", "register_cycle_end_callback", "register_cycle_start_callback", "start_cycle"},
     InterfaceFeatureManager: {
@@ -208,6 +218,12 @@ def test_0_14_capabilities_are_separate_from_the_base_runtime() -> None:
 def test_0_14_exports_are_available() -> None:
     assert API_0_14_EXPORTS <= set(vtherm_api.__all__)
     for name in API_0_14_EXPORTS:
+        assert hasattr(vtherm_api, name), name
+
+
+def test_0_15_exports_are_available() -> None:
+    assert API_0_15_EXPORTS <= set(vtherm_api.__all__)
+    for name in API_0_15_EXPORTS:
         assert hasattr(vtherm_api, name), name
 
 

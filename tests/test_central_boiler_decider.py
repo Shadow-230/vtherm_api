@@ -1,0 +1,220 @@
+"""Tests for the central boiler decider exposed by VThermAPI."""
+
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from src.vtherm_api.central_boiler import (
+    CentralBoilerDeciderAlreadyRegisteredError,
+    CentralBoilerDecisionNotSupportedError,
+    CentralBoilerDecisionRequest,
+    CentralBoilerNotConfiguredError,
+)
+from src.vtherm_api.const import DOMAIN
+from src.vtherm_api.vtherm_api import VThermAPI
+
+
+class FakeRuntime:
+    """The central boiler of a core, counting the decisions requested from it."""
+
+    def __init__(self, is_configured: bool = True) -> None:
+        self.is_configured = is_configured
+        self.requests = 0
+
+    def request_decision(self) -> None:
+        self.requests += 1
+
+
+class CoreAPI(VThermAPI):
+    """The API of a core that consults a central boiler decider."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.runtime = FakeRuntime()
+
+    def _get_central_boiler_runtime(self) -> FakeRuntime:
+        return self.runtime
+
+
+class Decider:
+    """A plugin-style decider giving a fixed answer."""
+
+    def __init__(self, answer: bool | None = None) -> None:
+        self.answer = answer
+
+    def decide_central_boiler(self, request: CentralBoilerDecisionRequest) -> bool | None:
+        return self.answer
+
+
+class FakeEntry:
+    """A config entry reduced to its unload callbacks, run as Home Assistant does at unload and after a failed setup."""
+
+    def __init__(self) -> None:
+        self.runtime_data = None
+        self._on_unload: list = []
+
+    def async_on_unload(self, func) -> None:
+        self._on_unload.append(func)
+
+    def run_unload_callbacks(self) -> None:
+        while self._on_unload:
+            self._on_unload.pop()()
+
+
+@pytest.fixture(name="hass")
+def hass_fixture():
+    """Return a minimal Home Assistant-like object."""
+    CoreAPI.reset_vtherm_api()
+    VThermAPI.reset_vtherm_api()
+    hass = SimpleNamespace(data={DOMAIN: {}}, config=SimpleNamespace(time_zone="UTC"))
+    yield hass
+    CoreAPI.reset_vtherm_api()
+    VThermAPI.reset_vtherm_api()
+
+
+@pytest.fixture(name="api")
+def api_fixture() -> CoreAPI:
+    """Return the API of a core that consults a decider, with a configured central boiler."""
+    return CoreAPI()
+
+
+def test_the_request_is_immutable() -> None:
+    request = CentralBoilerDecisionRequest(threshold_decision=True, is_on=None)
+
+    with pytest.raises(FrozenInstanceError):
+        request.is_on = True  # type: ignore[misc]
+
+
+def test_a_core_without_the_extension_point_refuses_the_decider() -> None:
+    api = VThermAPI()
+
+    with pytest.raises(CentralBoilerDecisionNotSupportedError):
+        api.register_central_boiler_decider(Decider())
+
+    assert api.get_central_boiler_decider() is None
+
+
+def test_an_object_that_is_not_a_decider_is_refused(api: CoreAPI) -> None:
+    with pytest.raises(TypeError):
+        api.register_central_boiler_decider(object())  # type: ignore[arg-type]
+
+    assert api.get_central_boiler_decider() is None
+    assert api.runtime.requests == 0
+
+
+@pytest.mark.parametrize(("is_configured", "requests"), [(True, 1), (False, 0)])
+def test_register_stores_the_decider_and_asks_for_a_decision_when_configured(api: CoreAPI, is_configured: bool, requests: int) -> None:
+    api.runtime.is_configured = is_configured
+    decider = Decider()
+
+    remove = api.register_central_boiler_decider(decider)
+
+    assert callable(remove)
+    assert api.get_central_boiler_decider() is decider
+    assert api.runtime.requests == requests
+
+
+@pytest.mark.parametrize("second", ["another", "the same"])
+def test_a_second_registration_is_refused_and_the_first_kept(api: CoreAPI, second: str) -> None:
+    first = Decider()
+    api.register_central_boiler_decider(first)
+
+    with pytest.raises(CentralBoilerDeciderAlreadyRegisteredError, match=f"{__name__}.Decider"):
+        api.register_central_boiler_decider(Decider() if second == "another" else first)
+
+    assert api.get_central_boiler_decider() is first
+    assert api.runtime.requests == 1
+
+
+def test_the_remove_function_removes_only_its_own_registration(api: CoreAPI) -> None:
+    remove_first = api.register_central_boiler_decider(Decider())
+
+    remove_first()
+    assert api.get_central_boiler_decider() is None
+    assert api.runtime.requests == 2
+
+    remove_first()
+    assert api.runtime.requests == 2
+
+    second = Decider()
+    api.register_central_boiler_decider(second)
+    remove_first()
+    assert api.get_central_boiler_decider() is second
+    assert api.runtime.requests == 3
+
+
+def test_request_central_boiler_decision(api: CoreAPI) -> None:
+    with pytest.raises(CentralBoilerDecisionNotSupportedError):
+        VThermAPI().request_central_boiler_decision()
+
+    api.runtime.is_configured = False
+    with pytest.raises(CentralBoilerNotConfiguredError):
+        api.request_central_boiler_decision()
+    assert api.runtime.requests == 0
+
+    api.runtime.is_configured = True
+    api.request_central_boiler_decision()
+    assert api.runtime.requests == 1
+
+
+def test_reset_clears_the_decider(hass) -> None:
+    api = CoreAPI.get_vtherm_api(hass)
+    api.register_central_boiler_decider(Decider())
+
+    CoreAPI.reset_vtherm_api()
+
+    assert api.get_central_boiler_decider() is None
+
+
+# --- Documentation ----------------------------------------------------------------------------------------------------------------------
+
+API_REFERENCE = Path(__file__).resolve().parent.parent / "documentation" / "en" / "api-reference.md"
+
+
+def _documented_example() -> dict:
+    """Run the example of the central boiler decider in the API reference, importing the package under test."""
+    text = API_REFERENCE.read_text(encoding="utf-8")
+    block = text.split("<!-- example: central-boiler-decider -->", 1)[1].split("```python", 1)[1].split("```", 1)[0]
+    namespace: dict = {}
+    exec(compile(block.replace("from vtherm_api import", "from src.vtherm_api import"), str(API_REFERENCE), "exec"), namespace)  # pylint: disable=exec-used
+    return namespace
+
+
+@pytest.mark.asyncio
+async def test_the_documented_example_runs_and_survives_a_failed_setup(hass) -> None:
+    example = _documented_example()
+    api = CoreAPI.get_vtherm_api(hass)
+    entry = FakeEntry()
+
+    assert await example["async_setup_entry"](hass, entry)
+    assert api.get_central_boiler_decider() is entry.runtime_data
+    request = CentralBoilerDecisionRequest(threshold_decision=True, is_on=False)
+    assert entry.runtime_data.decide_central_boiler(request) is None
+
+    example["async_set_wants_heat"](hass, entry, False)
+    assert entry.runtime_data.decide_central_boiler(request) is False
+    assert api.runtime.requests == 2
+
+    # A failed setup: Home Assistant runs the unload callbacks, then the retry registers again.
+    entry.run_unload_callbacks()
+    assert api.get_central_boiler_decider() is None
+    assert await example["async_setup_entry"](hass, entry)
+    assert api.get_central_boiler_decider() is entry.runtime_data
+
+    api.runtime.is_configured = False
+    example["async_set_wants_heat"](hass, entry, True)
+
+    entry.run_unload_callbacks()
+    assert api.get_central_boiler_decider() is None
+
+
+@pytest.mark.asyncio
+async def test_the_documented_example_on_a_core_without_the_extension_point(hass) -> None:
+    example = _documented_example()
+    VThermAPI.get_vtherm_api(hass)
+
+    assert await example["async_setup_entry"](hass, FakeEntry()) is False

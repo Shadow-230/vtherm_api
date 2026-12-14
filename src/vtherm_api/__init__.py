@@ -4,6 +4,15 @@ from .calibration_modifier import (
     CalibrationOffsetRequest,
     InterfaceCalibrationOffsetModifier,
 )
+from .central_boiler import (
+    CentralBoilerDeciderAlreadyRegisteredError,
+    CentralBoilerDecisionError,
+    CentralBoilerDecisionNotSupportedError,
+    CentralBoilerDecisionRequest,
+    CentralBoilerNotConfiguredError,
+    InterfaceCentralBoilerDecider,
+    InterfaceCentralBoilerRuntime,
+)
 from .command_receipt import (
     AppliedCommandReceipt,
     CommandAlteration,
@@ -72,12 +81,17 @@ from .underlying_observation import (
 from .valve_write import InterfaceValveWriteHook, ValveWriteDecision, ValveWriteRequest
 from .vtherm_api import VThermAPI
 
-__version__ = "0.14.1"
+__version__ = "0.15.0"
 
 __all__ = [
     "UNDERLYING_HOOK_TIMEOUT_SEC",
     "AppliedCommandReceipt",
     "CalibrationOffsetRequest",
+    "CentralBoilerDeciderAlreadyRegisteredError",
+    "CentralBoilerDecisionError",
+    "CentralBoilerDecisionNotSupportedError",
+    "CentralBoilerDecisionRequest",
+    "CentralBoilerNotConfiguredError",
     "CommandAlteration",
     "CommandReceiptCallback",
     "CommandReceiptKind",
@@ -89,6 +103,8 @@ __all__ = [
     "ExternalDemandStatus",
     "InhibitionNotStartedError",
     "InterfaceCalibrationOffsetModifier",
+    "InterfaceCentralBoilerDecider",
+    "InterfaceCentralBoilerRuntime",
     "InterfaceCommandReceiptScheduler",
     "InterfaceCycleScheduler",
     "InterfaceExternalCommandHook",

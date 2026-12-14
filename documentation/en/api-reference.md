@@ -212,6 +212,138 @@ does.
 | `load_after`        | `tuple[str, ...]` | `()`    |
 | `load_before`       | `tuple[str, ...]` | `()`    |
 
+### Central boiler decider
+
+The central boiler of Versatile Thermostat switches a central heat source - a boiler, a heat pump, a district-heating
+valve or pump, or a helper that another integration follows - through the activation and deactivation commands of its
+central configuration. Without a decider, two thresholds decide: the number of active VTherms and their total power. A
+**central boiler decider** lets one plugin take that decision instead. The core still sends the commands, applies the
+activation delay and the keep-alive, updates its central boiler binary sensor and fires `CENTRAL_BOILER_EVENT`: only
+who decides changes.
+
+At each decision, the core calls `decide_central_boiler(request)` on the registered decider:
+
+| Answer  | Effect                                      |
+| ------- | ------------------------------------------- |
+| `True`  | heat                                        |
+| `False` | do not heat                                 |
+| `None`  | the thresholds decide, as without a decider |
+
+The thresholds also decide while no decider is registered, when the decider raises or returns something other than a
+bool or `None` (the core logs it), and as soon as its registration is removed. Turning off has no delay, so reloading a
+plugin can turn the boiler off and on again. Keep the thresholds at values that are safe on their own.
+
+The core adds no rule of its own to the answer; for example, it does not check that a room asks for heat. The decider
+is responsible for what its answer does to the equipment, for example that a circuit is open while the pump runs.
+
+Rules for the decider:
+
+- `decide_central_boiler` is a plain function, not a coroutine. It answers from memory, without input or output: it
+  runs inside the decision of the core, which can call it more than once in one decision.
+- It does not register a decider, remove a registration or call `request_central_boiler_decision`: each of them queues
+  a decision that asks it again, an endless chain.
+- When the plugin's own state changes, the plugin calls `request_central_boiler_decision()`. The core decides after
+  the caller returns to the event loop.
+- Since when the boiler is on or off: the `last_changed` of the core's central boiler binary sensor, which is never
+  earlier than the real switch. When the sensor's state differs from `request.is_on`, the change is happening now.
+
+Call these methods from the Home Assistant event loop.
+
+<!-- example: central-boiler-decider -->
+```python
+from vtherm_api import (
+    CentralBoilerDecisionNotSupportedError,
+    CentralBoilerDecisionRequest,
+    CentralBoilerNotConfiguredError,
+    VThermAPI,
+)
+
+
+class MyDecider:
+    """Answers from the plugin's own state, kept in memory."""
+
+    def __init__(self) -> None:
+        # None until the plugin knows: the thresholds decide meanwhile.
+        self.wants_heat: bool | None = None
+
+    def decide_central_boiler(self, request: CentralBoilerDecisionRequest) -> bool | None:
+        return self.wants_heat
+
+
+async def async_setup_entry(hass, entry) -> bool:
+    decider = MyDecider()
+    try:
+        # Home Assistant runs the removal at unload and after a failed setup.
+        entry.async_on_unload(VThermAPI.get_vtherm_api(hass).register_central_boiler_decider(decider))
+    except CentralBoilerDecisionNotSupportedError:
+        return False  # this Versatile Thermostat does not consult a decider
+    entry.runtime_data = decider
+    return True
+
+
+def async_set_wants_heat(hass, entry, wants_heat: bool | None) -> None:
+    """Called by the plugin when its own decision changes."""
+    entry.runtime_data.wants_heat = wants_heat
+    try:
+        VThermAPI.get_vtherm_api(hass).request_central_boiler_decision()
+    except CentralBoilerNotConfiguredError:
+        return  # the central boiler has no command: nothing to decide
+```
+
+#### `register_central_boiler_decider(decider: InterfaceCentralBoilerDecider) -> Callable[[], None]`
+
+Register the decider; one at a time. Return the function that removes this registration. Pass it to
+`entry.async_on_unload`: Home Assistant runs it at unload and after a failed setup, so a setup retry registers again.
+Calling it again, or after another decider registered, does nothing. Registering and removing ask the core to decide
+again when its central boiler is configured.
+
+| Cause                                                                       | Error                                        | Message                                                                   |
+| --------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
+| The running core does not consult a decider (an older Versatile Thermostat) | `CentralBoilerDecisionNotSupportedError`     | `The Versatile Thermostat core does not support a central boiler decider` |
+| `decider` does not implement `InterfaceCentralBoilerDecider`                | `TypeError`                                  | `The central boiler decider must implement InterfaceCentralBoilerDecider` |
+| A decider is already registered, this one or another; it is kept            | `CentralBoilerDeciderAlreadyRegisteredError` | `A central boiler decider is already registered: <module>.<class>`        |
+
+#### `request_central_boiler_decision() -> None`
+
+Ask the core to decide the central boiler again. The core decides after the caller returns to the event loop, never
+inside the call. While its central boiler is not ready, it does nothing, and asks the decider once it is.
+
+| Cause                                                                       | Error                                    | Message                                                                                |
+| --------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| The running core does not consult a decider (an older Versatile Thermostat) | `CentralBoilerDecisionNotSupportedError` | `The Versatile Thermostat core does not support a central boiler decider`              |
+| The central boiler has no activation or deactivation command                | `CentralBoilerNotConfiguredError`        | `The central boiler of Versatile Thermostat has no activation or deactivation command` |
+
+#### `get_central_boiler_decider() -> InterfaceCentralBoilerDecider | None`
+
+Return the registered decider, or `None`. The core reads it at each decision.
+
+#### `CentralBoilerDecisionRequest`
+
+**Module**: `vtherm_api.central_boiler`, exported by `vtherm_api`. Immutable dataclass (`frozen=True, slots=True`).
+
+| Field                | Type           | Meaning                                                                                                                                                                                                                                                                     |
+| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `threshold_decision` | `bool`         | True if the thresholds ask for heat now, as the core computes them. The core uses it when the decider answers `None`.                                                                                                                                                       |
+| `is_on`              | `bool \| None` | State the core last applied: a command that succeeded, or a state with no command configured. Not a reading of the equipment; unchanged while the activation delay runs. `None` while unknown: after a start or a change of the commands, until the first state is applied. |
+
+A later minor version can add fields at the end, with a default. Build the request by keyword in plugin tests.
+
+#### `InterfaceCentralBoilerDecider`
+
+Runtime-checkable protocol implemented by the plugin: `decide_central_boiler(request: CentralBoilerDecisionRequest) -> bool | None`.
+
+#### `InterfaceCentralBoilerRuntime`
+
+Protocol implemented by the core, not by plugins: `is_configured` (property) and `request_decision()`. The core's
+subclass of `VThermAPI` returns it from `_get_central_boiler_runtime()`. `VThermAPI` itself returns `None`, so its
+facade raises `CentralBoilerDecisionNotSupportedError`.
+
+#### Errors
+
+`CentralBoilerDecisionError`, a `HomeAssistantError`, is the base of `CentralBoilerDecisionNotSupportedError`,
+`CentralBoilerNotConfiguredError` and `CentralBoilerDeciderAlreadyRegisteredError`. **Module**:
+`vtherm_api.central_boiler`, exported by `vtherm_api`.
+
 ---
 
 ## PluginClimate
