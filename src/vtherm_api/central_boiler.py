@@ -18,8 +18,8 @@ Rules of the contract:
   ``None``: the thresholds decide, as without a decider.
 * The method is a plain function, not a coroutine. It answers from memory,
   without input or output, and can be called more than once in one decision.
-* It does not register a decider, remove a registration or request a decision:
-  each of them queues a decision that asks it again, an endless chain.
+* It does not request a decision, which would queue a decision that asks it
+  again, an endless chain; nor does it register or remove a decider.
 * The core keeps its commands, its activation delay and its keep-alive, and adds
   no rule of its own. The decider is responsible for what its answer does to the
   equipment (for example an open circuit). The thresholds remain the fallback:
@@ -41,6 +41,7 @@ from homeassistant.exceptions import HomeAssistantError
 ERROR_DECIDER_NOT_SUPPORTED = "The Versatile Thermostat core does not support a central boiler decider"
 ERROR_BOILER_NOT_CONFIGURED = "The central boiler of Versatile Thermostat has no activation or deactivation command"
 ERROR_DECIDER_ALREADY_REGISTERED = "A central boiler decider is already registered: {decider}"
+ERROR_NOT_A_DECIDER = "The central boiler decider must be an object implementing InterfaceCentralBoilerDecider with a plain decide_central_boiler"
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +76,8 @@ class InterfaceCentralBoilerRuntime(Protocol):
     def request_decision(self) -> None:
         """Decide the state of the central boiler again, after the caller returns to the event loop.
 
-        Never decides inside the call. Does nothing while the central boiler is not ready.
+        Never decides inside the call. While the core cannot decide yet (for example while Home
+        Assistant starts), it decides, and asks the decider, as soon as it can.
         """
         ...
 

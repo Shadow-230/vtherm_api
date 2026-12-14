@@ -19,6 +19,7 @@ therefore not part of the frozen baseline.
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 from types import SimpleNamespace
 from typing import Any
@@ -225,6 +226,17 @@ def test_0_15_exports_are_available() -> None:
     assert API_0_15_EXPORTS <= set(vtherm_api.__all__)
     for name in API_0_15_EXPORTS:
         assert hasattr(vtherm_api, name), name
+
+
+def test_0_15_central_boiler_contract_is_frozen() -> None:
+    """The decider protocol has one member, so that a plugin written for 0.15.0 keeps registering; fields only append."""
+    assert [field.name for field in dataclasses.fields(vtherm_api.CentralBoilerDecisionRequest)][:2] == ["threshold_decision", "is_on"]
+    assert vtherm_api.InterfaceCentralBoilerDecider.__protocol_attrs__ == {"decide_central_boiler"}
+    assert vtherm_api.InterfaceCentralBoilerRuntime.__protocol_attrs__ == {"is_configured", "request_decision"}
+    assert list(inspect.signature(VThermAPI.register_central_boiler_decider).parameters) == ["self", "decider"]
+    assert list(inspect.signature(VThermAPI.request_central_boiler_decision).parameters) == ["self"]
+    for method in (VThermAPI.register_central_boiler_decider, VThermAPI.request_central_boiler_decision, VThermAPI.get_central_boiler_decider):
+        assert not inspect.iscoroutinefunction(method)
 
 
 def test_0_14_contracts_are_optional_and_additive() -> None:

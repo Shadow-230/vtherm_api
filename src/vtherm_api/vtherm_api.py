@@ -1,4 +1,5 @@
 """ The API of Versatile Thermostat"""
+import inspect
 from datetime import datetime
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_component import EntityComponent
@@ -8,6 +9,7 @@ from .central_boiler import (
     ERROR_BOILER_NOT_CONFIGURED,
     ERROR_DECIDER_ALREADY_REGISTERED,
     ERROR_DECIDER_NOT_SUPPORTED,
+    ERROR_NOT_A_DECIDER,
     CentralBoilerDeciderAlreadyRegisteredError,
     CentralBoilerDecisionNotSupportedError,
     CentralBoilerNotConfiguredError,
@@ -26,6 +28,14 @@ from .interfaces import (
 )
 
 _LOGGER = get_vtherm_logger(__name__)
+
+
+def _is_decider(decider: object) -> bool:
+    """True if ``decider`` is an object (not a class) whose ``decide_central_boiler`` is a plain function."""
+    if isinstance(decider, type) or not isinstance(decider, InterfaceCentralBoilerDecider):
+        return False
+    method = decider.decide_central_boiler
+    return callable(method) and not inspect.iscoroutinefunction(method)
 
 
 def _class_name(obj: object) -> str:
@@ -244,28 +254,34 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         Raises:
             CentralBoilerDecisionNotSupportedError: The running core does not
                 consult a decider.
-            TypeError: ``decider`` does not implement
-                ``InterfaceCentralBoilerDecider``.
+            TypeError: ``decider`` is not an object implementing
+                ``InterfaceCentralBoilerDecider`` with a plain (not async)
+                ``decide_central_boiler``.
             CentralBoilerDeciderAlreadyRegisteredError: A decider is already
                 registered (this one or another). It is kept.
         """
         runtime = self._get_central_boiler_runtime()
         if runtime is None:
             raise CentralBoilerDecisionNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
-        if not isinstance(decider, InterfaceCentralBoilerDecider):
-            raise TypeError("The central boiler decider must implement InterfaceCentralBoilerDecider")
+        if not _is_decider(decider):
+            raise TypeError(ERROR_NOT_A_DECIDER)
         if self._central_boiler_decider is not None:
             raise CentralBoilerDeciderAlreadyRegisteredError(ERROR_DECIDER_ALREADY_REGISTERED.format(decider=_class_name(self._central_boiler_decider)))
 
+        # The core decides after this call returns, never inside it: asking first stores nothing
+        # when the request fails, so a failed registration leaves no decider in charge.
+        self._request_central_boiler_decision_if_configured()
         self._central_boiler_decider = decider
         _LOGGER.debug("%s - central boiler decider %s registered", self, _class_name(decider))
-        self._request_central_boiler_decision_if_configured()
+        removed = False
 
         @callback
         def remove_central_boiler_decider() -> None:
-            """Remove this registration if it is still the current one."""
-            if self._central_boiler_decider is not decider:
+            """Remove this registration once; a later registration, even of the same object, is not touched."""
+            nonlocal removed
+            if removed or self._central_boiler_decider is not decider:
                 return
+            removed = True
             self._central_boiler_decider = None
             _LOGGER.debug("%s - central boiler decider %s removed", self, _class_name(decider))
             self._request_central_boiler_decision_if_configured()
@@ -280,8 +296,9 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         """Ask the core to decide the central boiler again, for a decider whose own state changed.
 
         The core decides after the caller returns to the event loop, never
-        inside the call, and does nothing while its central boiler is not
-        ready. Call it from the event loop.
+        inside the call. While the core cannot decide yet (for example while
+        Home Assistant starts), it decides, and asks the decider, as soon as it
+        can. Call it from the event loop.
 
         Raises:
             CentralBoilerDecisionNotSupportedError: The running core does not

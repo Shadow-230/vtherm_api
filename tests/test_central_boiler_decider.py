@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,8 +25,11 @@ class FakeRuntime:
     def __init__(self, is_configured: bool = True) -> None:
         self.is_configured = is_configured
         self.requests = 0
+        self.error: Exception | None = None
 
     def request_decision(self) -> None:
+        if self.error is not None:
+            raise self.error
         self.requests += 1
 
 
@@ -48,6 +52,23 @@ class Decider:
 
     def decide_central_boiler(self, request: CentralBoilerDecisionRequest) -> bool | None:
         return self.answer
+
+
+class OtherDecider(Decider):
+    """A decider of another plugin."""
+
+
+class AsyncDecider:
+    """A decider wrongly written as a coroutine."""
+
+    async def decide_central_boiler(self, request: CentralBoilerDecisionRequest) -> bool | None:
+        return True
+
+
+class NotCallableDecider:
+    """An object whose decide_central_boiler is not a function."""
+
+    decide_central_boiler = True
 
 
 class FakeEntry:
@@ -98,9 +119,10 @@ def test_a_core_without_the_extension_point_refuses_the_decider() -> None:
     assert api.get_central_boiler_decider() is None
 
 
-def test_an_object_that_is_not_a_decider_is_refused(api: CoreAPI) -> None:
+@pytest.mark.parametrize("not_a_decider", [object(), Decider, AsyncDecider(), NotCallableDecider()], ids=["no method", "a class", "async", "not callable"])
+def test_an_object_that_is_not_a_decider_is_refused(api: CoreAPI, not_a_decider) -> None:
     with pytest.raises(TypeError):
-        api.register_central_boiler_decider(object())  # type: ignore[arg-type]
+        api.register_central_boiler_decider(not_a_decider)
 
     assert api.get_central_boiler_decider() is None
     assert api.runtime.requests == 0
@@ -123,11 +145,23 @@ def test_a_second_registration_is_refused_and_the_first_kept(api: CoreAPI, secon
     first = Decider()
     api.register_central_boiler_decider(first)
 
-    with pytest.raises(CentralBoilerDeciderAlreadyRegisteredError, match=f"{__name__}.Decider"):
-        api.register_central_boiler_decider(Decider() if second == "another" else first)
+    with pytest.raises(CentralBoilerDeciderAlreadyRegisteredError, match=re.escape(f"registered: {__name__}.Decider")):
+        api.register_central_boiler_decider(OtherDecider() if second == "another" else first)
 
     assert api.get_central_boiler_decider() is first
     assert api.runtime.requests == 1
+
+
+def test_a_failed_registration_leaves_no_decider(api: CoreAPI) -> None:
+    api.runtime.error = RuntimeError("called outside the event loop")
+
+    with pytest.raises(RuntimeError):
+        api.register_central_boiler_decider(Decider())
+
+    assert api.get_central_boiler_decider() is None
+    api.runtime.error = None
+    api.register_central_boiler_decider(Decider())
+    assert api.get_central_boiler_decider() is not None
 
 
 def test_the_remove_function_removes_only_its_own_registration(api: CoreAPI) -> None:
@@ -145,6 +179,27 @@ def test_the_remove_function_removes_only_its_own_registration(api: CoreAPI) -> 
     remove_first()
     assert api.get_central_boiler_decider() is second
     assert api.runtime.requests == 3
+
+
+def test_an_old_remove_function_does_not_remove_a_new_registration_of_the_same_decider(api: CoreAPI) -> None:
+    decider = Decider()
+    remove_first = api.register_central_boiler_decider(decider)
+    remove_first()
+    api.register_central_boiler_decider(decider)
+
+    remove_first()
+
+    assert api.get_central_boiler_decider() is decider
+
+
+def test_removing_while_unconfigured_asks_for_no_decision(api: CoreAPI) -> None:
+    remove = api.register_central_boiler_decider(Decider())
+    api.runtime.is_configured = False
+
+    remove()
+
+    assert api.get_central_boiler_decider() is None
+    assert api.runtime.requests == 1
 
 
 def test_request_central_boiler_decision(api: CoreAPI) -> None:
@@ -185,7 +240,7 @@ def _documented_example() -> dict:
 
 
 @pytest.mark.asyncio
-async def test_the_documented_example_runs_and_survives_a_failed_setup(hass) -> None:
+async def test_the_documented_example_runs_and_registers_again_after_an_unload(hass) -> None:
     example = _documented_example()
     api = CoreAPI.get_vtherm_api(hass)
     entry = FakeEntry()
@@ -206,7 +261,10 @@ async def test_the_documented_example_runs_and_survives_a_failed_setup(hass) -> 
     assert api.get_central_boiler_decider() is entry.runtime_data
 
     api.runtime.is_configured = False
+    requests = api.runtime.requests
     example["async_set_wants_heat"](hass, entry, True)
+    assert entry.runtime_data.wants_heat is True
+    assert api.runtime.requests == requests
 
     entry.run_unload_callbacks()
     assert api.get_central_boiler_decider() is None
