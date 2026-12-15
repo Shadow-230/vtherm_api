@@ -164,14 +164,14 @@ async def async_unload_entry(hass, entry) -> bool:
 
 Declare a UI plugin.
 
-| Parameter           | Type                         | Meaning                                                                                                              |
-| ------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `plugin_id`         | `str`                        | Unique identifier. Surrounding spaces are removed.                                                                   |
-| `js_url`            | `str`                        | URL of the JavaScript module, kept as given. The dashboard only loads a path of the instance that starts with `/`.   |
-| `dashboard_version` | `str`                        | Versions of the dashboard that the plugin supports, for example `">=1.0,<2.0"`, kept as given.                      |
-| `requires`          | `list[str] \| tuple \| None` | Plugins that must be present. Surrounding spaces of each identifier are removed.                                     |
-| `load_after`        | `list[str] \| tuple \| None` | Plugins to load before this one when they are present.                                                               |
-| `load_before`       | `list[str] \| tuple \| None` | Plugins to load after this one when they are present.                                                                |
+| Parameter           | Type                         | Meaning                                                                                                            |
+| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `plugin_id`         | `str`                        | Unique identifier. Surrounding spaces are removed.                                                                 |
+| `js_url`            | `str`                        | URL of the JavaScript module, kept as given. The dashboard only loads a path of the instance that starts with `/`. |
+| `dashboard_version` | `str`                        | Versions of the dashboard that the plugin supports, for example `">=1.0,<2.0"`, kept as given.                     |
+| `requires`          | `list[str] \| tuple \| None` | Plugins that must be present. Surrounding spaces of each identifier are removed.                                   |
+| `load_after`        | `list[str] \| tuple \| None` | Plugins to load before this one when they are present.                                                             |
+| `load_before`       | `list[str] \| tuple \| None` | Plugins to load after this one when they are present.                                                              |
 
 Registering again a declaration equal to the registered one (same identifier after removing spaces, same URL,
 version constraint and dependencies) does nothing: `async_setup_entry` can run again, after a setup retry or for each
@@ -179,12 +179,12 @@ config entry of the integration, without unregistering first. The plugin keeps i
 
 Raises `ValueError` in these cases. Nothing is registered, and an existing plugin is kept.
 
-| Cause                                                                                              | Message                                                                       |
-| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `plugin_id`, `js_url` or `dashboard_version` is not a string, or is empty after removing spaces     | `The UI plugin field '<name>' is required and must be a non-empty string`     |
-| `requires`, `load_after` or `load_before` is not `None`, a list or a tuple (a single string is refused) | `The UI plugin field '<name>' must be a list of plugin identifiers`           |
+| Cause                                                                                                   | Message                                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `plugin_id`, `js_url` or `dashboard_version` is not a string, or is empty after removing spaces         | `The UI plugin field '<name>' is required and must be a non-empty string`                                  |
+| `requires`, `load_after` or `load_before` is not `None`, a list or a tuple (a single string is refused) | `The UI plugin field '<name>' must be a list of plugin identifiers`                                        |
 | An item of `requires`, `load_after` or `load_before` is not a string, or is empty after removing spaces | `The UI plugin field '<name>' must only contain non-empty strings, got <value>` (the `repr()` of the item) |
-| A different plugin with the same identifier is already registered                                  | `A UI plugin with the identifier '<id>' is already registered`                |
+| A different plugin with the same identifier is already registered                                       | `A UI plugin with the identifier '<id>' is already registered`                                             |
 
 #### `unregister_ui_plugin(plugin_id: str) -> None`
 
@@ -360,29 +360,29 @@ minimum API dependency to `0.13.0`.
 
 #### Read-only properties
 
-| Property                       | Type                     | Description                         |
-| ------------------------------ | ------------------------ | ----------------------------------- |
-| `hass`                         | `HomeAssistant`          | Home Assistant instance             |
-| `entity_id`                    | `str`                    | Entity id                           |
-| `name`                         | `str`                    | Thermostat name                     |
-| `unique_id`                    | `str`                    | Unique id                           |
-| `entry_infos`                  | `ConfigData              | dict`                               | Merged thermostat config                                  |
-| `now`                          | `datetime`               | Shared thermostat clock for runtime calculations |
-| `has_valve_regulation`         | `bool`                   | Whether the thermostat uses valve regulation |
-| `current_temperature`          | `float                   | None`                               | Room temperature                                          |
-| `current_outdoor_temperature`  | `float                   | None`                               | Outdoor temperature                                       |
-| `target_temperature`           | `float                   | None`                               | Target temperature                                        |
-| `regulated_target_temperature` | `float                   | None`                               | Regulated target temperature used to drive the underlying |
-| `last_temperature_slope`       | `float                   | None`                               | Latest temperature slope                                  |
-| `vtherm_hvac_mode`             | `str                     | None`                               | VTherm HVAC mode                                          |
+| Property                       | Type                     | Description                                                      |
+| ------------------------------ | ------------------------ | ---------------------------------------------------------------- |
+| `hass`                         | `HomeAssistant`          | Home Assistant instance                                          |
+| `entity_id`                    | `str`                    | Entity id                                                        |
+| `name`                         | `str`                    | Thermostat name                                                  |
+| `unique_id`                    | `str`                    | Unique id                                                        |
+| `entry_infos`                  | `ConfigData              | dict`                                                            | Merged thermostat config                                  |
+| `now`                          | `datetime`               | Shared thermostat clock for runtime calculations                 |
+| `has_valve_regulation`         | `bool`                   | Whether the thermostat uses valve regulation                     |
+| `current_temperature`          | `float                   | None`                                                            | Room temperature                                          |
+| `current_outdoor_temperature`  | `float                   | None`                                                            | Outdoor temperature                                       |
+| `target_temperature`           | `float                   | None`                                                            | Target temperature                                        |
+| `regulated_target_temperature` | `float                   | None`                                                            | Regulated target temperature used to drive the underlying |
+| `last_temperature_slope`       | `float                   | None`                                                            | Latest temperature slope                                  |
+| `vtherm_hvac_mode`             | `str                     | None`                                                            | VTherm HVAC mode                                          |
 | `vtherm_hvac_modes`            | `Sequence[object]`       | Modes the thermostat currently accepts, excluding disabled modes |
-| `hvac_action`                  | `str                     | None`                               | HVAC action                                               |
-| `hvac_off_reason`              | `str                     | None`                               | HVAC off reason                                           |
-| `cycle_min`                    | `int`                    | Cycle length in minutes             |
-| `cycle_scheduler`              | `InterfaceCycleScheduler | None`                               | Cycle scheduler                                           |
-| `is_device_active`             | `bool`                   | Whether the underlying device is on |
-| `is_overpowering_detected`     | `bool`                   | Whether power shedding is active    |
-| `underlying_fan_modes`         | `list[str]               | None`                               | Fan modes exposed by the underlying climate(s)            |
+| `hvac_action`                  | `str                     | None`                                                            | HVAC action                                               |
+| `hvac_off_reason`              | `str                     | None`                                                            | HVAC off reason                                           |
+| `cycle_min`                    | `int`                    | Cycle length in minutes                                          |
+| `cycle_scheduler`              | `InterfaceCycleScheduler | None`                                                            | Cycle scheduler                                           |
+| `is_device_active`             | `bool`                   | Whether the underlying device is on                              |
+| `is_overpowering_detected`     | `bool`                   | Whether power shedding is active                                 |
+| `underlying_fan_modes`         | `list[str]               | None`                                                            | Fan modes exposed by the underlying climate(s)            |
 
 `has_valve_regulation` is a runtime fact, not a configuration key: auto-start/stop
 managers use it to exclude valve-regulated thermostats. `vtherm_hvac_modes` is a
@@ -397,14 +397,14 @@ accumulate state again. A local clock does not provide this deduplication.
 
 #### Methods
 
-| Method                                    | Signature             | Description                                  |
-| ----------------------------------------- | --------------------- | -------------------------------------------- |
-| `async_set_underlying_fan_mode(fan_mode)` | `async (str) -> None` | Send a fan mode to the underlying climate(s) |
-| `async_underlying_entity_turn_off()`      | `async () -> None`    | Turn off the underlying entities             |
+| Method                                    | Signature             | Description                                                                  |
+| ----------------------------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `async_set_underlying_fan_mode(fan_mode)` | `async (str) -> None` | Send a fan mode to the underlying climate(s)                                 |
+| `async_underlying_entity_turn_off()`      | `async () -> None`    | Turn off the underlying entities                                             |
 | `async_request_state_refresh()`           | `async () -> None`    | Force immediate state recalculation and publication after a manager decision |
-| `async_control_heating(timestamp, force)` | `async (datetime      | None, bool) -> bool`                         | Trigger VTherm control |
-| `update_custom_attributes()`              | `() -> None`          | Refresh custom state attributes              |
-| `async_write_ha_state()`                  | `() -> None`          | Publish state to Home Assistant              |
+| `async_control_heating(timestamp, force)` | `async (datetime      | None, bool) -> bool`                                                         | Trigger VTherm control |
+| `update_custom_attributes()`              | `() -> None`          | Refresh custom state attributes                                              |
+| `async_write_ha_state()`                  | `() -> None`          | Publish state to Home Assistant                                              |
 
 Await `thermostat.async_request_state_refresh()` on a manager state transition,
 not on every control cycle. The thermostat marks its requested state as changed,
@@ -421,9 +421,9 @@ from `vtherm_api` and `vtherm_api.interfaces`. This extension adds no timestamp
 requirements to the base runtime protocol; runtimes and plugin test doubles can
 continue to implement the base protocol without timestamps.
 
-| Property | Type | Description |
-| --- | --- | --- |
-| `last_temperature_measure` | `datetime` or `None` | Room-temperature freshness clock |
+| Property                       | Type                 | Description                         |
+| ------------------------------ | -------------------- | ----------------------------------- |
+| `last_temperature_measure`     | `datetime` or `None` | Room-temperature freshness clock    |
 | `last_ext_temperature_measure` | `datetime` or `None` | Outdoor-temperature freshness clock |
 
 VTherm exposes timezone-aware values in the Home Assistant time zone. `None` means
@@ -439,6 +439,46 @@ sensor acquisition timestamp, a unique observation ID, or a way to measure senso
 transport latency. Do not use timestamp changes alone to trigger observer
 assimilation or learning. A plugin needing those guarantees still needs a separate
 measurement source or a future core-backed observation contract.
+
+### InterfaceVariationRuntime
+
+Optional, runtime-checkable extension of `InterfaceThermostatRuntime`, exported
+from `vtherm_api` and `vtherm_api.interfaces`.
+
+| Property                       | Type            | Description                                            |
+| ------------------------------ | --------------- | ------------------------------------------------------ |
+| `requested_target_temperature` | `float \| None` | Target temperature requested, before feature overrides |
+| `requested_preset`             | `str \| None`   | Preset requested, before feature overrides             |
+| `intention_revision`           | `int`           | Revision of the requested state                        |
+
+`intention_revision` increases each time the requested state changes, including
+through a demand submitted with `async_request_external_demand`. A plugin compares
+it with the revision carried by an observation to ignore an observation older
+than the intention it already knows.
+
+These members describe what the user asked for, before feature managers override
+it. They are deliberately kept out of the base runtime protocol: a core that does
+not implement them yet keeps satisfying `isinstance(thermostat,
+InterfaceThermostatRuntime)`. Test the capability with `isinstance`.
+
+### InterfaceUnderlyingDiagnosticsRuntime
+
+Optional, runtime-checkable extension of `InterfaceThermostatRuntime`, exported
+from `vtherm_api` and `vtherm_api.interfaces`.
+
+| Property                 | Type                                    | Description                        |
+| ------------------------ | --------------------------------------- | ---------------------------------- |
+| `underlying_diagnostics` | `tuple[UnderlyingDiagnosticState, ...]` | Public facts about each underlying |
+
+`UnderlyingDiagnosticState` carries `entity_id`, `commanded_hvac_mode`,
+`observed_hvac_mode`, `observed_target_temperature`, `last_sent_temperature`,
+`last_off_sent_at`, `target_temperature_step`, `min_temp`, `max_temp`,
+`is_initialized` and `is_available`, in that order.
+
+The core keeps ownership of the underlying objects; this view carries copied
+facts only, and a plugin reads them without ever writing them. A thermostat
+without an underlying climate returns an empty tuple. This view does not replace
+`valve_diagnostics`, which stays dedicated to valve regulation.
 
 ### InterfacePropAlgorithmHandler
 
@@ -494,30 +534,30 @@ An optional extension of `InterfaceCycleScheduler`. `InterfaceCycleScheduler` it
 
 A plugin tags each request with an opaque `request_id`; the scheduler echoes it in a receipt for the command it really applies, with the applied actuator power and the reasons why it differs from the request.
 
-| Name                               | Kind             | Values / members                                                                                                                                                                                            |
-| ---------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CommandReceiptKind`               | `StrEnum`        | `CYCLE_START="cycle_start"`, `UPDATE="update"`                                                                                                                                                              |
-| `CommandAlteration`                | `StrEnum`        | `MIN_ON_OFF="min_on_off"` (switch), `VALVE_RETAINED="valve_retained"` (valve)                                                                                                                               |
-| `AppliedCommandReceipt`            | frozen dataclass | `kind`, `request_id`, `hvac_mode`, `requested_on_percent`, `applied_on_percent`, `on_time_sec`, `off_time_sec`, `cycle_duration_sec`, `cycle_start_monotonic`, `monotonic`, `is_repeat`, `alterations`       |
-| `CommandReceiptCallback`           | type             | `Callable[[AppliedCommandReceipt], Awaitable[None]]`                                                                                                                                                        |
-| `InterfaceCommandReceiptScheduler` | runtime protocol | extends `InterfaceCycleScheduler` with `is_valve_mode`, `register_command_receipt_callback(callback)` and `start_cycle(hvac_mode, on_percent, force=False, *, request_id=None)`                              |
+| Name                               | Kind             | Values / members                                                                                                                                                                                       |
+| ---------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CommandReceiptKind`               | `StrEnum`        | `CYCLE_START="cycle_start"`, `UPDATE="update"`                                                                                                                                                         |
+| `CommandAlteration`                | `StrEnum`        | `MIN_ON_OFF="min_on_off"` (switch), `VALVE_RETAINED="valve_retained"` (valve)                                                                                                                          |
+| `AppliedCommandReceipt`            | frozen dataclass | `kind`, `request_id`, `hvac_mode`, `requested_on_percent`, `applied_on_percent`, `on_time_sec`, `off_time_sec`, `cycle_duration_sec`, `cycle_start_monotonic`, `monotonic`, `is_repeat`, `alterations` |
+| `CommandReceiptCallback`           | type             | `Callable[[AppliedCommandReceipt], Awaitable[None]]`                                                                                                                                                   |
+| `InterfaceCommandReceiptScheduler` | runtime protocol | extends `InterfaceCycleScheduler` with `is_valve_mode`, `register_command_receipt_callback(callback)` and `start_cycle(hvac_mode, on_percent, force=False, *, request_id=None)`                        |
 
 `AppliedCommandReceipt` fields:
 
-| Field                   | Type                          | Description                                                                                                          |
-| ----------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `kind`                  | `CommandReceiptKind`          | Origin of the receipt                                                                                                |
-| `request_id`            | `int` or `None`                  | Echo of the `request_id` of `start_cycle`; `None` for an internal scheduler path or an untagged request             |
-| `hvac_mode`             | `str`                         | HVAC mode of the applied command                                                                                     |
-| `requested_on_percent`  | `float`                       | Request received for this `request_id`, clamped to [0, 1]                                                            |
-| `applied_on_percent`    | `float`                       | Actuator power applied: `on_time / cycle_duration` for a switch, the retained ratio for a valve                      |
-| `on_time_sec`           | `int`                         | On time of the cycle in seconds (diagnostic for a valve)                                                             |
-| `off_time_sec`          | `int`                         | Off time of the cycle in seconds (diagnostic for a valve)                                                            |
-| `cycle_duration_sec`    | `float`                       | Master cycle duration in seconds                                                                                     |
-| `cycle_start_monotonic` | `float` or `None`                | `time.monotonic()` at the start of the current master cycle; `None` for an `UPDATE` outside a cycle                  |
-| `monotonic`             | `float`                       | `time.monotonic()` at the emission of the receipt                                                                    |
-| `is_repeat`             | `bool`                        | `True` for an automatic restart at the end of a master cycle                                                         |
-| `alterations`           | `frozenset[CommandAlteration]` | Reasons why applied differs from requested; empty when only the normal quantization applies                         |
+| Field                   | Type                           | Description                                                                                             |
+| ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `kind`                  | `CommandReceiptKind`           | Origin of the receipt                                                                                   |
+| `request_id`            | `int` or `None`                | Echo of the `request_id` of `start_cycle`; `None` for an internal scheduler path or an untagged request |
+| `hvac_mode`             | `str`                          | HVAC mode of the applied command                                                                        |
+| `requested_on_percent`  | `float`                        | Request received for this `request_id`, clamped to [0, 1]                                               |
+| `applied_on_percent`    | `float`                        | Actuator power applied: `on_time / cycle_duration` for a switch, the retained ratio for a valve         |
+| `on_time_sec`           | `int`                          | On time of the cycle in seconds (diagnostic for a valve)                                                |
+| `off_time_sec`          | `int`                          | Off time of the cycle in seconds (diagnostic for a valve)                                               |
+| `cycle_duration_sec`    | `float`                        | Master cycle duration in seconds                                                                        |
+| `cycle_start_monotonic` | `float` or `None`              | `time.monotonic()` at the start of the current master cycle; `None` for an `UPDATE` outside a cycle     |
+| `monotonic`             | `float`                        | `time.monotonic()` at the emission of the receipt                                                       |
+| `is_repeat`             | `bool`                         | `True` for an automatic restart at the end of a master cycle                                            |
+| `alterations`           | `frozenset[CommandAlteration]` | Reasons why applied differs from requested; empty when only the normal quantization applies             |
 
 Rules:
 
@@ -569,11 +609,11 @@ async def _on_receipt(self, receipt: AppliedCommandReceipt) -> None:
 
 Module `vtherm_api.setpoint_modifier`, name re-exported from `vtherm_api`.
 
-An optional extension of the feature manager contract. `InterfaceFeatureManager` itself is unchanged: a manager that does not implement the extension still satisfies it, and the core detects the capability with `hasattr(manager, "adjust_regulated_temperature")`.
+An optional extension of the feature manager contract. `InterfaceFeatureManager` is unchanged: a manager that does not implement the extension still satisfies it, and the core detects the capability with `hasattr(manager, "adjust_regulated_temperature")`.
 
-| Name                       | Kind             | Members                                                                                                  |
-| -------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------- |
-| `InterfaceSetpointModifier` | runtime protocol | `adjust_regulated_temperature(desired, regulation_step, command_cause) -> float \| None`                 |
+| Name                        | Kind             | Members                                                                                  |
+| --------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
+| `InterfaceSetpointModifier` | runtime protocol | `adjust_regulated_temperature(desired, regulation_step, command_cause) -> float \| None` |
 
 Rules:
 
@@ -589,18 +629,18 @@ Rules:
 
 Module `vtherm_api.underlying_hooks`, names re-exported from `vtherm_api`. `UNDERLYING_HOOK_TIMEOUT_SEC` is in `vtherm_api.const` and re-exported too.
 
-Three optional extensions of the feature manager contract that let a plugin follow the commands the core sends to the underlyings, for example to work around the quirks of a device model. `InterfaceFeatureManager` itself is unchanged: a manager implements only the hooks it needs, and the core detects each capability with `hasattr` on the method name.
+Three optional extensions of the feature manager contract that let a plugin follow the commands the core sends to the underlyings, for example to work around the quirks of a device model. `InterfaceFeatureManager` is unchanged: a manager implements only the hooks it needs, and the core detects each capability with `hasattr` on the method name.
 
-| Name                              | Kind             | Members                                                                                                  |
-| --------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------- |
+| Name                              | Kind             | Members                                                                                                     |
+| --------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------- |
 | `InterfaceUnderlyingHvacModeHook` | runtime protocol | `async_before_underlying_hvac_mode(climate_entity_id, hvac_mode, current_hvac_mode, command_cause) -> None` |
-| `InterfaceValveCommandHook`       | runtime protocol | `async_after_valve_command(command: ValveCommand) -> None`                                               |
-| `InterfaceUnderlyingPowerHook`    | runtime protocol | `async_on_underlying_power(command: UnderlyingPowerCommand) -> None`                                     |
-| `ValveCommand`                    | frozen dataclass | valve command really sent to a `valve_regulation` underlying                                             |
-| `ValveCommandCause`               | `StrEnum`        | `REGULATION`, `TURN_OFF`, `STARTUP`, `REPAIR`, `RECALIBRATION`                                           |
-| `UnderlyingPowerCommand`          | frozen dataclass | power requested from and applied to one underlying                                                       |
-| `PowerCommandKind`                | `StrEnum`        | `CYCLE_START`, `UPDATE`, `STOP`                                                                          |
-| `UNDERLYING_HOOK_TIMEOUT_SEC`     | constant         | `10`                                                                                                     |
+| `InterfaceValveCommandHook`       | runtime protocol | `async_after_valve_command(command: ValveCommand) -> None`                                                  |
+| `InterfaceUnderlyingPowerHook`    | runtime protocol | `async_on_underlying_power(command: UnderlyingPowerCommand) -> None`                                        |
+| `ValveCommand`                    | frozen dataclass | valve command really sent to a `valve_regulation` underlying                                                |
+| `ValveCommandCause`               | `StrEnum`        | `REGULATION`, `TURN_OFF`, `STARTUP`, `REPAIR`, `RECALIBRATION`                                              |
+| `UnderlyingPowerCommand`          | frozen dataclass | power requested from and applied to one underlying                                                          |
+| `PowerCommandKind`                | `StrEnum`        | `CYCLE_START`, `UPDATE`, `STOP`                                                                             |
+| `UNDERLYING_HOOK_TIMEOUT_SEC`     | constant         | `10`                                                                                                        |
 
 Common rules:
 
@@ -670,11 +710,11 @@ An optional extension of the feature manager contract that lets a plugin change 
 
 `ValveWriteDecision` fields, in order:
 
-| Field            | Type            | Default | Meaning                                                                              |
-| ---------------- | --------------- | ------- | ------------------------------------------------------------------------------------ |
-| `opening_degree` | `float \| None` | `None`  | new proposed value, `None` leaves it unchanged; rounded to an integer by the core    |
-| `handled`        | `bool`          | `False` | `True` when the plugin writes the valve itself                                       |
-| `settle_sec`     | `float \| None` | `None`  | time before the core repairs the valve, `None` for the resend delay of the core      |
+| Field            | Type            | Default | Meaning                                                                           |
+| ---------------- | --------------- | ------- | --------------------------------------------------------------------------------- |
+| `opening_degree` | `float \| None` | `None`  | new proposed value, `None` leaves it unchanged; rounded to an integer by the core |
+| `handled`        | `bool`          | `False` | `True` when the plugin writes the valve itself                                    |
+| `settle_sec`     | `float \| None` | `None`  | time before the core repairs the valve, `None` for the resend delay of the core   |
 
 Rules:
 
@@ -685,7 +725,6 @@ Rules:
 - Returning `None` or an empty decision leaves the value unchanged.
 - `opening_degree=X` makes X the value proposed to the next manager. X can be a float: the core rounds it to an integer and clamps it to `0..max_opening_degree`.
 - `handled=True` means the plugin writes the valve itself. The chain stops and the core writes neither the opening nor the closing degree. `opening_degree`, when given, is the value the valve will end at, otherwise it is the proposed value. The plugin is then responsible for the closing degree too: the core does not check nor repair it after such a write.
-- After the chain, the final value becomes the last value sent to the underlying. When the core writes and there is a closing degree entity, it writes `100` minus the final value, like the closing degree it computes.
 - `settle_sec` is the time the core waits after the decision before it repairs the valve. It is taken into account with or without `handled`. When several managers give one, the largest is kept. `None` keeps the resend delay of the core. A negative or non-finite value is ignored. There is no upper bound: announce the real duration of the sequence, not a larger one, or a drifted valve stays unrepaired for that long.
 - A repair goes through this method again, with the cause `REPAIR`.
 - `async_after_valve_command` is called in all cases, with the final value. `ValveCommand.requested_opening_degree` is the value of the core when the final value differs from it, otherwise `None`. `ValveCommand.written_by_plugin` is `True` when a plugin wrote the valve.
@@ -726,6 +765,214 @@ Rules:
 - The values are in the unit and the direction of the device. A device with an inverted sign receives `current_offset` as it is, and has all the data to compute the offset again.
 - The core clamps the result to `min_offset..max_offset`, rounds it to `step`, and writes it only if it differs from `current_offset`.
 - An exception or an invalid value is logged, and the core goes on with the value it had before that manager.
+
+---
+
+## Underlying observation
+
+**Module**: `vtherm_api.underlying_observation`
+
+Entry-side contract for a plugin that watches the underlying climates of an `over_climate` thermostat.
+
+### Protocol
+
+| Member                         | Signature                               | Description                   |
+| ------------------------------ | --------------------------------------- | ----------------------------- |
+| `async_on_underlying_observed` | `async (UnderlyingObservation) -> None` | Receive one changed attribute |
+
+### `UnderlyingObservationKind`
+
+| Value                | Meaning                            |
+| -------------------- | ---------------------------------- |
+| `hvac_mode`          | The delivered HVAC mode changed    |
+| `target_temperature` | The delivered setpoint changed     |
+| `hvac_action`        | The reported action changed        |
+| `fan_mode`           | The reported fan mode changed      |
+| `availability`       | The device became available or not |
+| `removed`            | The underlying climate disappeared |
+
+### `UnderlyingObservation` fields, in order
+
+| Field                         | Type                        | Description                                                        |
+| ----------------------------- | --------------------------- | ------------------------------------------------------------------ |
+| `climate_entity_id`           | `str`                       | Underlying climate that changed                                    |
+| `kind`                        | `UnderlyingObservationKind` | Which attribute changed                                            |
+| `old_value`                   | `str \| float \| None`      | Previous delivered value                                           |
+| `new_value`                   | `str \| float \| None`      | New delivered value                                                |
+| `observed_hvac_mode`          | `str \| None`               | Mode context of the change                                         |
+| `observed_target_temperature` | `float \| None`             | Usable delivered setpoint, `None` when out of `min_temp..max_temp` |
+| `target_temperature_step`     | `float \| None`             | Setpoint step of the underlying                                    |
+| `min_temp`                    | `float \| None`             | Lower bound of the thermostat                                      |
+| `max_temp`                    | `float \| None`             | Upper bound of the thermostat                                      |
+| `last_sent_temperature`       | `float \| None`             | Setpoint last sent by the core, the echo reference                 |
+| `last_off_sent_at`            | `datetime \| None`          | Last time the core sent `off`, for a plugin-side post-OFF delay    |
+| `is_initialized`              | `bool`                      | True once the core received a live state                           |
+| `intention_revision`          | `int`                       | Revision of the requested state, to compare with the runtime       |
+| `monotonic`                   | `float`                     | Observation time on the monotonic clock                            |
+
+### Rules
+
+- The call is a notification only. It never authorizes or refuses anything.
+- One call carries one changed attribute. `observed_hvac_mode` and `observed_target_temperature` give the context of that change.
+- The hook is called on the configured managers of an `over_climate` thermostat that has at least one underlying climate.
+- It is called after the core updated its state cache, and never during initialization nor on a restored state.
+- It is always called on `removed` and `availability`, so that a plugin can invalidate its candidates.
+- `old_value` and `new_value` carry the value **delivered by the device**, before the core filters it. A setpoint outside the bounds arrives with `observed_target_temperature=None`, but the observation is still emitted.
+- `last_sent_temperature` is the reference an echo is compared with. A plugin never writes the core cache.
+- `intention_revision` is comparable with the runtime revision: an observation older than the intention the plugin already knows is ignored.
+- An unknown `kind` must be ignored, not raised.
+
+---
+
+## External demand and induced commands
+
+**Module**: `vtherm_api.external_demand`
+
+Submit a mode or a setpoint with the semantics of a manual gesture, and report the commands the core derives from it.
+
+### Protocols
+
+| Protocol                             | Member                             | Side   |
+| ------------------------------------ | ---------------------------------- | ------ |
+| `InterfaceExternalDemandRuntime`     | `async_request_external_demand`    | Core   |
+| `InterfaceUnderlyingCommandSentHook` | `async_on_underlying_command_sent` | Plugin |
+
+Both take a single argument and return nothing (`async_request_external_demand` returns an `ExternalDemandResult`).
+
+### `ExternalDemandStatus`
+
+| Value       | Meaning                                        |
+| ----------- | ---------------------------------------------- |
+| `applied`   | The demand changed the requested state         |
+| `unchanged` | The demand matched the state already in place  |
+| `refused`   | Lock, unoffered mode, or value out of bounds   |
+| `stale`     | `expected_revision` was already superseded     |
+| `not_ready` | The thermostat is not ready to accept a demand |
+
+### `ExternalDemand` fields, in order
+
+| Field                  | Type            | Default | Description                                         |
+| ---------------------- | --------------- | ------- | --------------------------------------------------- |
+| `origin`               | `str`           | —       | Becomes the `command_cause` of the derived commands |
+| `hvac_mode`            | `str \| None`   | `None`  | Requested mode                                      |
+| `target_temperature`   | `float \| None` | `None`  | Requested setpoint                                  |
+| `as_manual_gesture`    | `bool`          | `True`  | Apply the manual-gesture preset semantics           |
+| `echo_of_device_state` | `bool`          | `False` | Record the value as an already-sent reference       |
+| `expected_revision`    | `int \| None`   | `None`  | Abandon the demand if the revision moved on         |
+| `monotonic`            | `float \| None` | `None`  | Demand time on the monotonic clock                  |
+
+### `ExternalDemandResult` fields, in order
+
+| Field                        | Type                   | Description                        |
+| ---------------------------- | ---------------------- | ---------------------------------- |
+| `status`                     | `ExternalDemandStatus` | Outcome                            |
+| `reason`                     | `str`                  | Human-readable justification       |
+| `adopted_hvac_mode`          | `str \| None`          | Mode the core adopted              |
+| `adopted_target_temperature` | `float \| None`        | Setpoint the core adopted          |
+| `intention_revision`         | `int`                  | Revision after the demand          |
+| `demand_id`                  | `str \| None`          | Opaque token, reused in the report |
+
+### `UnderlyingCommandReport` fields, in order
+
+| Field                | Type                       | Description                                             |
+| -------------------- | -------------------------- | ------------------------------------------------------- |
+| `climate_entity_id`  | `str`                      | Target of the derived command                           |
+| `kind`               | `UnderlyingCommandKind`    | `hvac_mode` or `target_temperature`                     |
+| `hvac_mode`          | `str \| None`              | Mode of the command                                     |
+| `target_temperature` | `float \| None`            | Setpoint of the command                                 |
+| `origin`             | `str`                      | Origin carried by the demand                            |
+| `outcome`            | `UnderlyingCommandOutcome` | `sent`, `already_in_place`, `blocked`, `shed`, `failed` |
+| `is_deferred`        | `bool`                     | True for a delayed resend of the core                   |
+| `demand_id`          | `str \| None`              | Token of the demand this command comes from             |
+| `monotonic`          | `float`                    | Report time on the monotonic clock                      |
+
+### Rules
+
+- `origin` becomes the `command_cause` of the derived commands. The core knows no named value: only "non-null origin = induced command" matters.
+- `as_manual_gesture=True` applies the existing manual-gesture semantics: preset override with a return if a duration is configured, otherwise the `none` preset, and cancellation of the timed preset without restoring its former request.
+- `echo_of_device_state=True` makes the core record the value in its send reference. This is the contractual substitute for the private `mark_temperature_as_sent`: a plugin never writes that cache.
+- `expected_revision` lets a plugin abandon an obsolete adoption; a superseded revision returns `stale` and changes nothing.
+- `refused` covers the lock, a mode the thermostat does not offer, and a value out of bounds. `not_ready` is distinct.
+- `demand_id` is an opaque token carried into the report, so a plugin correlates its own induced commands.
+- The report is called **once per attempt** that carries a non-null `origin`, and for `sent` it arrives **after** the `climate.*` call returns. Counting is therefore post-hoc: the plugin learns the send after it happened.
+- The report is also called for the attempts that sent nothing (`blocked`, `shed`, `already_in_place`, `failed`), so a plugin distinguishes an admitted attempt from an absence of send.
+- `is_deferred=True` marks the delayed resends of the core, which must not be confused with an immediate send.
+- Ordinary thermostat commands (`origin=None`) produce no report: a plugin cap never applies to normal regulation.
+
+---
+
+## External command
+
+**Module**: `vtherm_api.external_command`
+
+Tell a feature manager that a command was received by the thermostat, and where it came from.
+
+### Protocol
+
+| Member                      | Signature                             | Description         |
+| --------------------------- | ------------------------------------- | ------------------- |
+| `async_on_external_command` | `async (ExternalCommandInfo) -> None` | Receive the command |
+
+### `ExternalCommandKind`
+
+| Value                | Meaning                    |
+| -------------------- | -------------------------- |
+| `hvac_mode`          | HVAC mode request          |
+| `temperature`        | Setpoint request           |
+| `preset`             | Preset request             |
+| `fan_mode`           | Fan mode request           |
+| `humidity`           | Humidity request           |
+| `timed_preset`       | Timed-preset request       |
+| `preset_temperature` | Preset temperature request |
+| `recalibration`      | Recalibration request      |
+
+### `ExternalCommandSource`
+
+| Value      | Meaning                       |
+| ---------- | ----------------------------- |
+| `user`     | A user gesture                |
+| `internal` | An internal write of the core |
+
+### `ExternalCommandInfo` fields, in order
+
+| Field                | Type                    | Description                           |
+| -------------------- | ----------------------- | ------------------------------------- |
+| `kind`               | `ExternalCommandKind`   | Which command was received            |
+| `source`             | `ExternalCommandSource` | `user` or `internal`                  |
+| `origin`             | `str \| None`           | Origin of the command, `None` if none |
+| `intention_revision` | `int`                   | Revision after the command            |
+| `monotonic`          | `float`                 | Command time on the monotonic clock   |
+
+### Rules
+
+- The core calls this hook at each point where it currently runs its internal rearm. A plugin sees a new intention and rearms its candidates and its budget.
+- `source` tells `user` from an `internal` write of the core, so that a timed-preset resumption or a recalibration is not mistaken for a user gesture.
+- `origin` is `None` for an ordinary command, which lets a plugin ignore the induced commands it already knows about.
+- An unknown `kind` must be ignored.
+
+---
+
+## Timed-preset expiration hold
+
+**Module**: `vtherm_api.timed_preset`
+
+Suspend the processing of a timed-preset expiration while a plugin debounces a value.
+
+### Protocol
+
+| Member                            | Signature                                         | Description              |
+| --------------------------------- | ------------------------------------------------- | ------------------------ |
+| `async_hold_preset_expiration`    | `async (origin: str, max_hold_sec: float) -> str` | Take a hold, get a token |
+| `async_release_preset_expiration` | `async (token: str) -> None`                      | Release a hold           |
+
+### Rules
+
+- The hold **does not** move the end date of the preset. It only suspends the processing of its expiration.
+- `max_hold_sec` is a request, which the core bounds with its own limit.
+- The core releases the hold by itself at the bound at the latest, on a change of intention revision, and when the thermostat unloads.
+- Two holds taken on the same `origin` yield two distinct tokens.
+- `async_release_preset_expiration` is idempotent and accepts an unknown token without raising.
+- Releasing the last hold re-processes an expiration that elapsed during the hold, rather than discarding it.
 
 ---
 

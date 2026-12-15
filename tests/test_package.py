@@ -48,6 +48,23 @@ def test_package_exports_algorithm_plugin_api() -> None:
     assert vtherm_api.CommandReceiptKind is not None
     assert vtherm_api.CommandAlteration is not None
     assert vtherm_api.CommandReceiptCallback is not None
+    assert vtherm_api.InterfaceUnderlyingObservationHook is not None
+    assert vtherm_api.UnderlyingObservation is not None
+    assert vtherm_api.UnderlyingObservationKind is not None
+    assert vtherm_api.InterfaceExternalDemandRuntime is not None
+    assert vtherm_api.ExternalDemand is not None
+    assert vtherm_api.ExternalDemandResult is not None
+    assert vtherm_api.ExternalDemandStatus is not None
+    assert vtherm_api.InterfaceUnderlyingCommandSentHook is not None
+    assert vtherm_api.UnderlyingCommandReport is not None
+    assert vtherm_api.UnderlyingCommandKind is not None
+    assert vtherm_api.UnderlyingCommandOutcome is not None
+    assert vtherm_api.InterfaceExternalCommandHook is not None
+    assert vtherm_api.ExternalCommandInfo is not None
+    assert vtherm_api.ExternalCommandKind is not None
+    assert vtherm_api.ExternalCommandSource is not None
+    assert vtherm_api.InterfacePresetExpirationHold is not None
+    assert vtherm_api.UnderlyingDiagnosticState is not None
     assert vtherm_api.VThermLogger is not None
     assert vtherm_api.VThermLogHandler is not None
     assert vtherm_api.VThermLogEntry is not None

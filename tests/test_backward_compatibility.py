@@ -40,6 +40,7 @@ from src.vtherm_api.interfaces import (
     InterfaceThermostatRuntime,
     ValveDiagnosticState,
 )
+from src.vtherm_api.underlying_hooks import InterfaceUnderlyingHvacModeHook
 from src.vtherm_api.vtherm_api import VThermAPI
 
 API_0_6_EXPORTS = {
@@ -68,6 +69,40 @@ API_0_13_RUNTIME_ADDITIONS = {
     "async_request_state_refresh",
     "has_valve_regulation",
     "vtherm_hvac_modes",
+}
+
+API_0_14_RUNTIME_ADDITIONS = {
+    "intention_revision",
+    "requested_preset",
+    "requested_target_temperature",
+    "underlying_diagnostics",
+}
+
+API_0_14_CAPABILITIES = {
+    "InterfaceUnderlyingDiagnosticsRuntime": {"underlying_diagnostics"},
+    "InterfaceVariationRuntime": {"intention_revision", "requested_preset", "requested_target_temperature"},
+}
+
+API_0_14_EXPORTS = {
+    "ExternalCommandInfo",
+    "ExternalCommandKind",
+    "ExternalCommandSource",
+    "ExternalDemand",
+    "ExternalDemandResult",
+    "ExternalDemandStatus",
+    "InterfaceExternalCommandHook",
+    "InterfaceExternalDemandRuntime",
+    "InterfacePresetExpirationHold",
+    "InterfaceUnderlyingCommandSentHook",
+    "InterfaceUnderlyingObservationHook",
+    "InterfaceUnderlyingDiagnosticsRuntime",
+    "InterfaceVariationRuntime",
+    "UnderlyingCommandKind",
+    "UnderlyingCommandOutcome",
+    "UnderlyingCommandReport",
+    "UnderlyingDiagnosticState",
+    "UnderlyingObservation",
+    "UnderlyingObservationKind",
 }
 
 API_0_6_PROTOCOL_MEMBERS = {
@@ -150,9 +185,71 @@ def test_0_6_import_paths_are_unchanged() -> None:
 
 
 def test_existing_protocols_keep_their_0_6_members_with_0_13_runtime_additions() -> None:
+    """The base runtime gained nothing in 0.14.0.
+
+    The 0.14.0 members live on dedicated capabilities, so a core that only
+    implements the base protocol keeps satisfying ``isinstance``.
+    """
     for protocol, members in API_0_6_PROTOCOL_MEMBERS.items():
         additions = API_0_13_RUNTIME_ADDITIONS if protocol is InterfaceThermostatRuntime else set()
         assert set(protocol.__protocol_attrs__) == members | additions, protocol.__name__
+
+
+def test_0_14_capabilities_are_separate_from_the_base_runtime() -> None:
+    """Each 0.14.0 capability exposes only its own members and leaves the base runtime intact."""
+    base = set(InterfaceThermostatRuntime.__protocol_attrs__)
+    for name, members in API_0_14_CAPABILITIES.items():
+        protocol = getattr(interfaces, name)
+        assert set(protocol.__protocol_attrs__) == base | members, name
+        assert members.isdisjoint(base), name
+    assert set().union(*API_0_14_CAPABILITIES.values()).isdisjoint(base)
+
+
+def test_0_14_exports_are_available() -> None:
+    assert API_0_14_EXPORTS <= set(vtherm_api.__all__)
+    for name in API_0_14_EXPORTS:
+        assert hasattr(vtherm_api, name), name
+
+
+def test_0_14_contracts_are_optional_and_additive() -> None:
+    """The new protocols are separate objects; no plugin-side protocol gained a member."""
+    from src.vtherm_api.external_command import InterfaceExternalCommandHook
+    from src.vtherm_api.external_demand import (
+        InterfaceExternalDemandRuntime,
+        InterfaceUnderlyingCommandSentHook,
+    )
+    from src.vtherm_api.timed_preset import InterfacePresetExpirationHold
+    from src.vtherm_api.underlying_observation import InterfaceUnderlyingObservationHook
+
+    new_protocols = {
+        InterfaceUnderlyingObservationHook: {"async_on_underlying_observed"},
+        InterfaceExternalDemandRuntime: {"async_request_external_demand"},
+        InterfaceUnderlyingCommandSentHook: {"async_on_underlying_command_sent"},
+        InterfaceExternalCommandHook: {"async_on_external_command"},
+        InterfacePresetExpirationHold: {"async_hold_preset_expiration", "async_release_preset_expiration"},
+    }
+    for protocol, members in new_protocols.items():
+        assert set(protocol.__protocol_attrs__) == members, protocol.__name__
+
+    plugin_side = set().union(
+        InterfaceFeatureManager.__protocol_attrs__,
+        InterfaceFeatureManagerFactory.__protocol_attrs__,
+        InterfacePropAlgorithmFactory.__protocol_attrs__,
+        InterfacePropAlgorithmHandler.__protocol_attrs__,
+    )
+    for protocol in new_protocols:
+        assert set(protocol.__protocol_attrs__).isdisjoint(plugin_side), protocol.__name__
+
+
+def test_0_14_command_cause_stays_an_opaque_string() -> None:
+    """Existing hooks keep their signature: the cause of an induced command stays a str | None."""
+    assert list(inspect.signature(InterfaceUnderlyingHvacModeHook.async_before_underlying_hvac_mode).parameters) == [
+        "self",
+        "climate_entity_id",
+        "hvac_mode",
+        "current_hvac_mode",
+        "command_cause",
+    ]
 
 
 def test_existing_signatures_are_unchanged() -> None:

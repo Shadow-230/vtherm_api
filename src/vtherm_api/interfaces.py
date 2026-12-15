@@ -7,14 +7,14 @@ time and must not accumulate state again. A local clock offers no such protectio
 """
 
 from __future__ import annotations
+
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any
 from datetime import datetime
+from typing import Any, Protocol, runtime_checkable
 
-from typing import Protocol, runtime_checkable
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.core import HomeAssistant, CALLBACK_TYPE
 
 from .commons_type import ConfigData
 
@@ -99,6 +99,35 @@ class ValveDiagnosticState:
     entity_id: str
     should_be_active: bool | None
     is_active: bool | None
+
+
+@dataclass(frozen=True, slots=True)
+class UnderlyingDiagnosticState:
+    """Public facts about one underlying climate, for plugins that observe it.
+
+    These are facts the core already holds. They are not a handle on the
+    underlying object of the core: a plugin reads them and never writes them.
+    """
+
+    entity_id: str
+    commanded_hvac_mode: str | None
+    """HVAC mode the core last commanded to this underlying."""
+    observed_hvac_mode: str | None
+    """HVAC mode delivered by the device."""
+    observed_target_temperature: float | None
+    """Target temperature delivered by the device, ``None`` when unusable."""
+    last_sent_temperature: float | None
+    """Setpoint last sent by the core, or recorded as already present."""
+    last_off_sent_at: datetime | None
+    """Last time the core sent ``off`` to this underlying, ``None`` if never."""
+    target_temperature_step: float | None
+    """Setpoint step of the underlying, or of the thermostat if it publishes none."""
+    min_temp: float | None
+    max_temp: float | None
+    is_initialized: bool
+    """True once the core received a live state for this underlying."""
+    is_available: bool
+    """True when the device currently reports a usable state."""
 
 
 @runtime_checkable
@@ -219,7 +248,7 @@ class InterfaceThermostatRuntime(Protocol):
         ...
 
     @property
-    def cycle_scheduler(self) -> "InterfaceCycleScheduler | None":
+    def cycle_scheduler(self) -> InterfaceCycleScheduler | None:
         """Return the cycle scheduler when available."""
         ...
 
@@ -308,6 +337,54 @@ class InterfaceTemperatureTimestampRuntime(InterfaceThermostatRuntime, Protocol)
         Initialization or a freshness reset can change it without changing
         current_outdoor_temperature.
         """
+        ...
+
+
+@runtime_checkable
+class InterfaceVariationRuntime(InterfaceThermostatRuntime, Protocol):
+    """Optional runtime extension exposing the requested state before overrides.
+
+    These members describe what the user asked for, before feature managers
+    override it. They are kept out of the base runtime protocol so that a core
+    which does not implement them keeps satisfying ``InterfaceThermostatRuntime``.
+    A plugin must test this capability with ``isinstance`` and fall back when the
+    core does not provide it.
+    """
+
+    @property
+    def requested_target_temperature(self) -> float | None:
+        """Return the requested target temperature, before feature overrides."""
+        ...
+
+    @property
+    def requested_preset(self) -> str | None:
+        """Return the requested preset, before feature overrides."""
+        ...
+
+    @property
+    def intention_revision(self) -> int:
+        """Return the revision of the requested state of the thermostat.
+
+        It increases each time the requested state changes, including through a
+        demand submitted with ``async_request_external_demand``. A plugin compares
+        it with the revision carried by an observation to ignore an observation
+        older than the intention it already knows.
+        """
+        ...
+
+
+@runtime_checkable
+class InterfaceUnderlyingDiagnosticsRuntime(InterfaceThermostatRuntime, Protocol):
+    """Optional runtime extension exposing a read-only view of the underlyings.
+
+    The core keeps ownership of the underlying objects; this view carries copied
+    facts only. A plugin reads them and never writes them. A thermostat without an
+    underlying climate returns an empty tuple.
+    """
+
+    @property
+    def underlying_diagnostics(self) -> tuple[UnderlyingDiagnosticState, ...]:
+        """Return public facts about each underlying climate."""
         ...
 
 
