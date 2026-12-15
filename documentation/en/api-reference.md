@@ -230,9 +230,10 @@ At each decision, the core calls `decide_central_boiler(request)` on the registe
 | `False` | do not heat                                 |
 | `None`  | the thresholds decide, as without a decider |
 
-The thresholds also decide while no decider is registered, when the decider raises or returns something other than a
-bool or `None` (the core logs it), and as soon as its registration is removed. Turning off has no delay, so reloading a
-plugin can turn the boiler off and on again. Keep the thresholds at values that are safe on their own.
+The thresholds also decide while no decider is registered, when the decider raises an `Exception` or returns something
+other than a bool or `None` (the core logs it), and as soon as its registration is removed. A `BaseException` that is
+not an `Exception` (a cancellation, for example) is not caught. Turning off has no delay, so reloading a plugin can turn
+the boiler off and on again. Keep the thresholds at values that are safe on their own.
 
 The core adds no rule of its own to the answer; for example, it does not check that a room asks for heat. The decider
 is responsible for what its answer does to the equipment, for example that a circuit is open while the pump runs.

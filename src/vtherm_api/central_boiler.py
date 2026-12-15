@@ -26,9 +26,10 @@ Rules of the contract:
 * The core keeps its commands, its activation delay and its keep-alive, and adds
   no rule of its own. The decider is responsible for what its answer does to the
   equipment (for example an open circuit). The thresholds remain the fallback:
-  they decide while no decider is registered, when it answers ``None``, raises or
-  returns something other than a bool, and as soon as it is removed ("off" has
-  no delay).
+  they decide while no decider is registered, when it answers ``None``, raises
+  an ``Exception`` or returns something other than a bool, and as soon as it is
+  removed ("off" has no delay). A ``BaseException`` that is not an
+  ``Exception`` (a cancellation, for example) is not caught.
 * When its own state changes, the plugin calls
   ``VThermAPI.request_central_boiler_decision``. The core decides after the
   caller returns to the event loop, never inside the call.
