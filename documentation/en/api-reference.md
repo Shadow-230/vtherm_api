@@ -252,6 +252,10 @@ Rules for the decider:
 One decider at a time: a plugin with several config entries registers one decider, not one per entry, and a plugin
 that only observes `threshold_decision` also takes the place. Call these methods from the Home Assistant event loop.
 
+Declare `versatile_thermostat` in the `dependencies` or `after_dependencies` of the plugin's manifest, so that Versatile
+Thermostat is set up first: an API created by a plugin before it is a plain `VThermAPI`, which does not support the
+decider.
+
 <!-- example: central-boiler-decider -->
 ```python
 from vtherm_api import (
