@@ -240,7 +240,8 @@ is responsible for what its answer does to the equipment, for example that a cir
 Rules for the decider:
 
 - `decide_central_boiler` is a plain function, not a coroutine. It answers from memory, without input or output: it
-  runs inside the decision of the core, which can call it more than once in one decision.
+  runs in the event loop, inside the decision of the core, which can call it more than once in one decision. An answer
+  that blocks blocks Home Assistant; nothing interrupts it.
 - It does not call `request_central_boiler_decision`, which would queue a decision that asks it again, an endless
   chain; nor does it register or remove a decider.
 - When the plugin's own state changes, the plugin calls `request_central_boiler_decision()`. The core decides after
@@ -252,12 +253,17 @@ Rules for the decider:
 One decider at a time: a plugin with several config entries registers one decider, not one per entry, and a plugin
 that only observes `threshold_decision` also takes the place. Call these methods from the Home Assistant event loop.
 
+Register last in `async_setup_entry`, after everything that can fail or wait: registering and removing each make the
+core decide, so a setup that fails after registering would hand the boiler to the decider and back at every retry.
+
 Declare `versatile_thermostat` in the `dependencies` or `after_dependencies` of the plugin's manifest, so that Versatile
 Thermostat is set up first: an API created by a plugin before it is a plain `VThermAPI`, which does not support the
 decider.
 
 <!-- example: central-boiler-decider -->
 ```python
+from homeassistant.exceptions import ConfigEntryError
+
 from vtherm_api import (
     CentralBoilerDeciderNotConfiguredError,
     CentralBoilerDeciderNotSupportedError,
@@ -277,15 +283,15 @@ class MyDecider:
         return self.wants_heat
 
 
-async def async_setup_entry(hass, entry) -> bool:
+async def async_setup_entry(hass, entry) -> None:
     decider = MyDecider()
+    entry.runtime_data = decider
+    # ... everything that can fail or wait comes before the registration ...
     try:
         # Home Assistant runs the removal at unload and after a failed setup.
         entry.async_on_unload(VThermAPI.get_vtherm_api(hass).register_central_boiler_decider(decider))
-    except CentralBoilerDeciderNotSupportedError:
-        return False  # this Versatile Thermostat does not consult a decider
-    entry.runtime_data = decider
-    return True
+    except CentralBoilerDeciderNotSupportedError as err:
+        raise ConfigEntryError("This Versatile Thermostat does not consult a central boiler decider") from err
 
 
 def async_set_wants_heat(hass, entry, wants_heat: bool | None) -> None:
@@ -329,10 +335,10 @@ Return the registered decider, or `None`. The core reads it at each decision.
 
 **Module**: `vtherm_api.central_boiler`, exported by `vtherm_api`. Immutable dataclass (`frozen=True, slots=True`).
 
-| Field                | Type           | Meaning                                                                                                                                                                                                                                                                     |
-| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `threshold_decision` | `bool`         | True if the thresholds ask for heat now, as the core computes them. The core uses it when the decider answers `None`.                                                                                                                                                       |
-| `is_on`              | `bool \| None` | State the core last applied: a command that succeeded, or a state with no command configured. Not a reading of the equipment; unchanged while the activation delay runs. `None` while unknown: after a start or a change of the commands, until the first state is applied. |
+| Field                | Type           | Meaning                                                                                                                                                                                                                                                                                                                |
+| -------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `threshold_decision` | `bool`         | True if the thresholds ask for heat now, as the core computes them. The core uses it when the decider answers `None`.                                                                                                                                                                                                  |
+| `is_on`              | `bool \| None` | State of the last command the core sent, or of a state with no command configured. Not a reading of the equipment: the core does not check that the command took effect. Unchanged while the activation delay runs. `None` while unknown: after a start or a change of the commands, until the first state is applied. |
 
 A later minor version can add fields at the end, with a default. Build the request by keyword in plugin tests.
 

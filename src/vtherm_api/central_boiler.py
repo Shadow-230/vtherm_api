@@ -18,6 +18,9 @@ Rules of the contract:
   ``None``: the thresholds decide, as without a decider.
 * The method is a plain function, not a coroutine. It answers from memory,
   without input or output, and can be called more than once in one decision.
+  It runs in the event loop: an answer that blocks blocks Home Assistant.
+* Register last in ``async_setup_entry``, after everything that can fail or
+  wait: registering and removing each make the core decide.
 * It does not request a decision, which would queue a decision that asks it
   again, an endless chain; nor does it register or remove a decider.
 * The core keeps its commands, its activation delay and its keep-alive, and adds
@@ -51,9 +54,9 @@ class CentralBoilerDecisionRequest:
     threshold_decision: bool
     """True if the thresholds ask for heat now, as the core computes them. The core uses it when the decider answers None."""
     is_on: bool | None
-    """State the core last applied: a command that succeeded, or a state with no command configured. Not a reading of the
-    equipment; unchanged while the activation delay runs. None while unknown: after a start or a change of the commands,
-    until the first state is applied."""
+    """State of the last command the core sent, or of a state with no command configured. Not a reading of the equipment:
+    the core does not check that the command took effect. Unchanged while the activation delay runs. None while unknown:
+    after a start or a change of the commands, until the first state is applied."""
 
 
 @runtime_checkable

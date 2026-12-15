@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from homeassistant.exceptions import ConfigEntryError
 
 from src.vtherm_api.central_boiler import (
     CentralBoilerDeciderAlreadyRegisteredError,
@@ -225,6 +226,18 @@ def test_reset_clears_the_decider(hass) -> None:
     assert api.get_central_boiler_decider() is None
 
 
+def test_an_unused_remove_function_from_before_a_reset_does_not_remove_a_new_decider(api: CoreAPI) -> None:
+    """The registration can disappear without its remove function, as on a reset; that function must then not remove the next decider."""
+    remove_first = api.register_central_boiler_decider(Decider())
+    api._central_boiler_decider = None  # pylint: disable=protected-access  # what reset_vtherm_api does to the instance
+    second = OtherDecider()
+    api.register_central_boiler_decider(second)
+
+    remove_first()
+
+    assert api.get_central_boiler_decider() is second
+
+
 # --- Documentation ----------------------------------------------------------------------------------------------------------------------
 
 API_REFERENCE = Path(__file__).resolve().parent.parent / "documentation" / "en" / "api-reference.md"
@@ -245,7 +258,7 @@ async def test_the_documented_example_runs_and_registers_again_after_an_unload(h
     api = CoreAPI.get_vtherm_api(hass)
     entry = FakeEntry()
 
-    assert await example["async_setup_entry"](hass, entry)
+    assert await example["async_setup_entry"](hass, entry) is None
     assert api.get_central_boiler_decider() is entry.runtime_data
     request = CentralBoilerDecisionRequest(threshold_decision=True, is_on=False)
     assert entry.runtime_data.decide_central_boiler(request) is None
@@ -257,7 +270,7 @@ async def test_the_documented_example_runs_and_registers_again_after_an_unload(h
     # A failed setup: Home Assistant runs the unload callbacks, then the retry registers again.
     entry.run_unload_callbacks()
     assert api.get_central_boiler_decider() is None
-    assert await example["async_setup_entry"](hass, entry)
+    assert await example["async_setup_entry"](hass, entry) is None
     assert api.get_central_boiler_decider() is entry.runtime_data
 
     api.runtime.is_configured = False
@@ -275,4 +288,5 @@ async def test_the_documented_example_on_a_core_without_the_extension_point(hass
     example = _documented_example()
     VThermAPI.get_vtherm_api(hass)
 
-    assert await example["async_setup_entry"](hass, FakeEntry()) is False
+    with pytest.raises(ConfigEntryError):
+        await example["async_setup_entry"](hass, FakeEntry())
