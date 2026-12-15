@@ -247,9 +247,10 @@ Rules for the decider:
   chain; nor does it register or remove a decider.
 - When the plugin's own state changes, the plugin calls `request_central_boiler_decision()`. The core decides after
   the caller returns to the event loop.
-- Since when the boiler is on or off: the `last_changed` of the core's central boiler binary sensor, which is never
-  earlier than the real switch. When `request.is_on` is not `None` and the sensor's state differs from it, the change
-  is happening now.
+- Since when the boiler is on or off: the core does not report it. The `last_changed` of its central boiler binary
+  sensor is not the time of a switch: the sensor starts off at each start of Home Assistant, and it changes when the
+  core sends a command, not when the equipment switches. A decider that needs on and off durations measures them
+  itself, for example on the equipment, or from the time `request.is_on` changes between two decisions.
 
 One decider at a time: a plugin with several config entries registers one decider, not one per entry, and a plugin
 that only observes `threshold_decision` also takes the place. Call these methods from the Home Assistant event loop.
@@ -259,7 +260,7 @@ core decide, so a setup that fails after registering would hand the boiler to th
 
 Declare `versatile_thermostat` in the `dependencies` or `after_dependencies` of the plugin's manifest, so that Versatile
 Thermostat is set up first: an API created by a plugin before it is a plain `VThermAPI`, which does not support the
-decider.
+decider and with which Versatile Thermostat's own setup fails.
 
 <!-- example: central-boiler-decider -->
 ```python
