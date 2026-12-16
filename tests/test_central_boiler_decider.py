@@ -87,12 +87,24 @@ class FakeEntry:
             self._on_unload.pop()()
 
 
+class FakeHass(SimpleNamespace):
+    """A minimal Home Assistant-like object; ``on_loop_thread`` False plays a call from another thread."""
+
+    def __init__(self) -> None:
+        super().__init__(data={DOMAIN: {}}, config=SimpleNamespace(time_zone="UTC"), on_loop_thread=True, thread_checks=[])
+
+    def verify_event_loop_thread(self, what: str) -> None:
+        self.thread_checks.append(what)
+        if not self.on_loop_thread:
+            raise RuntimeError(f"Detected code that calls {what} from a thread other than the event loop")
+
+
 @pytest.fixture(name="hass")
 def hass_fixture():
     """Return a minimal Home Assistant-like object."""
     CoreAPI.reset_vtherm_api()
     VThermAPI.reset_vtherm_api()
-    hass = SimpleNamespace(data={DOMAIN: {}}, config=SimpleNamespace(time_zone="UTC"))
+    hass = FakeHass()
     yield hass
     CoreAPI.reset_vtherm_api()
     VThermAPI.reset_vtherm_api()
@@ -215,6 +227,32 @@ def test_request_central_boiler_decision(api: CoreAPI) -> None:
     api.runtime.is_configured = True
     api.request_central_boiler_decision()
     assert api.runtime.requests == 1
+
+
+def test_a_call_from_another_thread_fails_before_anything_changes(hass) -> None:
+    """The thread is checked by the facade, at the plugin's call: Home Assistant's report then names the plugin."""
+    api = CoreAPI.get_vtherm_api(hass)
+    hass.on_loop_thread = False
+
+    with pytest.raises(RuntimeError):
+        api.register_central_boiler_decider(Decider())
+    assert api.get_central_boiler_decider() is None and api.runtime.requests == 0
+
+    hass.on_loop_thread = True
+    decider = Decider()
+    remove = api.register_central_boiler_decider(decider)
+    requests = api.runtime.requests
+    hass.on_loop_thread = False
+    with pytest.raises(RuntimeError):
+        api.request_central_boiler_decision()
+    with pytest.raises(RuntimeError):
+        remove()
+    assert api.get_central_boiler_decider() is decider and api.runtime.requests == requests
+
+    hass.on_loop_thread = True
+    remove()
+    assert api.get_central_boiler_decider() is None
+    assert hass.thread_checks[:4] == ["register_central_boiler_decider", "register_central_boiler_decider", "request_central_boiler_decision", "remove_central_boiler_decider"]
 
 
 def test_reset_clears_the_decider(hass) -> None:

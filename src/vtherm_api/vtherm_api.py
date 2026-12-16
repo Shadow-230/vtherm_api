@@ -259,7 +259,9 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
                 ``decide_central_boiler``.
             CentralBoilerDeciderAlreadyRegisteredError: A decider is already
                 registered (this one or another). It is kept.
+            RuntimeError: Called from another thread than the event loop.
         """
+        self._verify_central_boiler_call_thread("register_central_boiler_decider")
         runtime = self._get_central_boiler_runtime()
         if runtime is None:
             raise CentralBoilerDeciderNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
@@ -277,8 +279,13 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
 
         @callback
         def remove_central_boiler_decider() -> None:
-            """Remove this registration once; a later registration, even of the same object, is not touched."""
+            """Remove this registration once; a later registration, even of the same object, is not touched.
+
+            Called from inside the decider's answer, it removes the registration, then the core refuses its
+            request with RuntimeError and the thresholds decide.
+            """
             nonlocal removed
+            self._verify_central_boiler_call_thread("remove_central_boiler_decider")
             if removed or self._central_boiler_decider is not decider:
                 return
             removed = True
@@ -304,8 +311,13 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
             CentralBoilerDeciderNotSupportedError: The running core does not
                 consult a decider.
             CentralBoilerDeciderNotConfiguredError: The central boiler has no
-                activation or deactivation command.
+                activation or deactivation command, or the core's central
+                configuration is not loaded (during its reload, or with its
+                central boiler turned off).
+            RuntimeError: Called from another thread than the event loop, or
+                (by the core) from inside the decider's answer.
         """
+        self._verify_central_boiler_call_thread("request_central_boiler_decision")
         runtime = self._get_central_boiler_runtime()
         if runtime is None:
             raise CentralBoilerDeciderNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
@@ -319,6 +331,16 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         The core's subclass of VThermAPI overrides it.
         """
         return None
+
+    def _verify_central_boiler_call_thread(self, what: str) -> None:
+        """Fail a call made from another thread than the event loop, before anything changes.
+
+        Checked here, at the plugin's call, so that Home Assistant's report names the
+        plugin: it names the integration closest to the check.
+        """
+        # Before get_vtherm_api(hass) has run there is no Home Assistant, hence no event loop to check against
+        if self._hass is not None:
+            self._hass.verify_event_loop_thread(what)
 
     def _request_central_boiler_decision_if_configured(self) -> None:
         """Ask the core to decide again after a change of decider, when its central boiler is configured."""
