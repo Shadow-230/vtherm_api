@@ -1,9 +1,21 @@
 """ The API of Versatile Thermostat"""
+import inspect
 from datetime import datetime
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.components.climate import ClimateEntity, DOMAIN as CLIMATE_DOMAIN
 
+from .central_boiler import (
+    ERROR_DECIDER_ALREADY_REGISTERED,
+    ERROR_DECIDER_NOT_CONFIGURED,
+    ERROR_DECIDER_NOT_SUPPORTED,
+    ERROR_NOT_A_DECIDER,
+    CentralBoilerDeciderAlreadyRegisteredError,
+    CentralBoilerDeciderNotConfiguredError,
+    CentralBoilerDeciderNotSupportedError,
+    InterfaceCentralBoilerDecider,
+    InterfaceCentralBoilerRuntime,
+)
 from .const import DOMAIN, VTHERM_API_NAME, NowClass
 from .log_collector import get_vtherm_logger
 from .plugin_climate import PluginClimate
@@ -16,6 +28,19 @@ from .interfaces import (
 )
 
 _LOGGER = get_vtherm_logger(__name__)
+
+
+def _is_decider(decider: object) -> bool:
+    """True if ``decider`` is an object (not a class) whose ``decide_central_boiler`` is a plain function."""
+    if isinstance(decider, type) or not isinstance(decider, InterfaceCentralBoilerDecider):
+        return False
+    method = decider.decide_central_boiler
+    return callable(method) and not inspect.iscoroutinefunction(method)
+
+
+def _class_name(obj: object) -> str:
+    """Return the full name of the class of ``obj``, to name a central boiler decider in logs and errors."""
+    return f"{type(obj).__module__}.{type(obj).__qualname__}"
 
 
 class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade of the package, one method per operation
@@ -35,6 +60,7 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
                                              InterfaceFeatureManagerFactory] = {}
         # The order of insertion of the dict is the order of registration.
         self._ui_plugin_registry: dict[str, UiPlugin] = {}
+        self._central_boiler_decider: InterfaceCentralBoilerDecider | None = None
 
     @classmethod
     def get_vtherm_api(cls, hass=None):
@@ -68,6 +94,7 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
             api._prop_algorithm_registry.clear()  # pylint: disable=protected-access
             api._feature_manager_registry.clear()  # pylint: disable=protected-access
             api._ui_plugin_registry.clear()  # pylint: disable=protected-access
+            api._central_boiler_decider = None  # pylint: disable=protected-access
 
         # Remove the API instance from hass.data
         if DOMAIN in cls._hass.data:
@@ -212,6 +239,114 @@ class VThermAPI:  # pylint: disable=too-many-public-methods  # the public facade
         come first. The returned list is a new list on each call.
         """
         return list(self._ui_plugin_registry.values())
+
+    def register_central_boiler_decider(self, decider: InterfaceCentralBoilerDecider) -> CALLBACK_TYPE:
+        """Let ``decider`` decide whether the central boiler heats, in place of the thresholds.
+
+        One decider at a time. Returns the function that removes this
+        registration: pass it to ``entry.async_on_unload``, which Home
+        Assistant also runs after a failed setup. Calling it again, or after
+        another decider registered, does nothing. Removing the decider hands
+        the boiler to the thresholds at once. Registering and removing ask the
+        core to decide again when its central boiler is configured. Call it
+        from the event loop.
+
+        Raises:
+            CentralBoilerDeciderNotSupportedError: The running core does not
+                consult a decider.
+            TypeError: ``decider`` is not an object implementing
+                ``InterfaceCentralBoilerDecider`` with a plain (not async)
+                ``decide_central_boiler``.
+            CentralBoilerDeciderAlreadyRegisteredError: A decider is already
+                registered (this one or another). It is kept.
+            RuntimeError: Called from another thread than the event loop.
+        """
+        self._verify_central_boiler_call_thread("register_central_boiler_decider")
+        runtime = self._get_central_boiler_runtime()
+        if runtime is None:
+            raise CentralBoilerDeciderNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
+        if not _is_decider(decider):
+            raise TypeError(ERROR_NOT_A_DECIDER)
+        if self._central_boiler_decider is not None:
+            raise CentralBoilerDeciderAlreadyRegisteredError(ERROR_DECIDER_ALREADY_REGISTERED.format(decider=_class_name(self._central_boiler_decider)))
+
+        # The core decides after this call returns, never inside it: asking first stores nothing
+        # when the request fails, so a failed registration leaves no decider in charge.
+        self._request_central_boiler_decision_if_configured()
+        self._central_boiler_decider = decider
+        _LOGGER.debug("%s - central boiler decider %s registered", self, _class_name(decider))
+        removed = False
+
+        @callback
+        def remove_central_boiler_decider() -> None:
+            """Remove this registration once; a later registration, even of the same object, is not touched.
+
+            Called from inside the decider's answer, it removes the registration, then the core refuses its
+            request with RuntimeError and the thresholds decide.
+            """
+            nonlocal removed
+            self._verify_central_boiler_call_thread("remove_central_boiler_decider")
+            if removed or self._central_boiler_decider is not decider:
+                return
+            removed = True
+            self._central_boiler_decider = None
+            _LOGGER.debug("%s - central boiler decider %s removed", self, _class_name(decider))
+            self._request_central_boiler_decision_if_configured()
+
+        return remove_central_boiler_decider
+
+    def get_central_boiler_decider(self) -> InterfaceCentralBoilerDecider | None:
+        """Return the registered central boiler decider, or None. The core reads it at each decision."""
+        return self._central_boiler_decider
+
+    def request_central_boiler_decision(self) -> None:
+        """Ask the core to decide the central boiler again, for a decider whose own state changed.
+
+        The core decides after the caller returns to the event loop, never
+        inside the call. While the core cannot decide yet (for example while
+        Home Assistant starts), it decides, and asks the decider, as soon as it
+        can. Call it from the event loop.
+
+        Raises:
+            CentralBoilerDeciderNotSupportedError: The running core does not
+                consult a decider.
+            CentralBoilerDeciderNotConfiguredError: The central boiler has no
+                activation or deactivation command, or the core's central
+                configuration is not loaded (during its reload, or with its
+                central boiler turned off).
+            RuntimeError: Called from another thread than the event loop, or
+                (by the core) from inside the decider's answer.
+        """
+        self._verify_central_boiler_call_thread("request_central_boiler_decision")
+        runtime = self._get_central_boiler_runtime()
+        if runtime is None:
+            raise CentralBoilerDeciderNotSupportedError(ERROR_DECIDER_NOT_SUPPORTED)
+        if not runtime.is_configured:
+            raise CentralBoilerDeciderNotConfiguredError(ERROR_DECIDER_NOT_CONFIGURED)
+        runtime.request_decision()
+
+    def _get_central_boiler_runtime(self) -> InterfaceCentralBoilerRuntime | None:
+        """Return the central boiler of the core, or None when the core does not consult a decider.
+
+        The core's subclass of VThermAPI overrides it.
+        """
+        return None
+
+    def _verify_central_boiler_call_thread(self, what: str) -> None:
+        """Fail a call made from another thread than the event loop, before anything changes.
+
+        Checked here, at the plugin's call, so that Home Assistant's report names the
+        plugin: it names the integration closest to the check.
+        """
+        # Before get_vtherm_api(hass) has run there is no Home Assistant, hence no event loop to check against
+        if self._hass is not None:
+            self._hass.verify_event_loop_thread(what)
+
+    def _request_central_boiler_decision_if_configured(self) -> None:
+        """Ask the core to decide again after a change of decider, when its central boiler is configured."""
+        runtime = self._get_central_boiler_runtime()
+        if runtime is not None and runtime.is_configured:
+            runtime.request_decision()
 
     async def set_inhibition(
         self,
